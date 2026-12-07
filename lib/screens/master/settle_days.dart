@@ -8,6 +8,7 @@ import '../../state/session.dart';
 import '../../theme/tokens.dart';
 import '../../util/money.dart';
 import '../../widgets/ui.dart';
+import 'fix_day.dart';
 
 /// Agreeing what the last ten days of milk were worth, and billing them.
 ///
@@ -286,6 +287,11 @@ class _SettleSheetState extends State<_SettleSheet> {
                           onTap: () => setState(() {
                             if (!_picked.remove(d.id)) _picked.add(d.id);
                           }),
+                          // The litres or the day itself, put right — and
+                          // taken off altogether by the master. The thing
+                          // most likely to be wrong about a day was the one
+                          // thing nothing could change before this.
+                          onFix: () => showFixDay(context, d),
                         );
                       },
                     ),
@@ -419,12 +425,16 @@ class _DayRow extends StatelessWidget {
     required this.chosen,
     required this.rate,
     required this.onTap,
+    required this.onFix,
   });
 
   final Delivery day;
   final bool chosen;
   final num rate;
   final VoidCallback onTap;
+
+  /// Opens the day itself, to put its litres or its date right.
+  final VoidCallback onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -466,6 +476,15 @@ class _DayRow extends StatelessWidget {
             Text(
               rate > 0 || day.rateAgreed ? rs(now) : '—',
               style: T.bodyMid.copyWith(color: moved ? T.moneyIn : T.text),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: onFix,
+              borderRadius: BorderRadius.circular(T.pill),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(Icons.edit_outlined, size: 16, color: T.n500),
+              ),
             ),
           ],
         ),

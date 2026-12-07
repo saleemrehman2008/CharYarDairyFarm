@@ -25,11 +25,19 @@ class _BillsScreenState extends State<BillsScreen> {
   bool _onlyUnpaid = true;
   bool _busy = false;
 
+  /// The month a khaata bill belongs to.
+  ///
+  /// The customer's calendar month and not the farm's open period. The
+  /// two are the same string only by accident: the farm's period runs
+  /// from the day the last one was sealed, and a household billed on
+  /// that calendar would get a bill with somebody else's month on it.
+  String get _khaataMonth => monthIdOf(DateTime.now());
+
   Future<void> _raiseAll() async {
     final store = context.read<RoundData>();
     final ok = await confirm(
       context,
-      title: 'Raise bills for ${monthName(store.monthId)}?',
+      title: 'Raise bills for ${monthName(_khaataMonth)}?',
       body:
           'Each khaata customer gets a bill for the milk taken this month, '
           'plus anything still owing from before. Running it again is safe — '
@@ -42,7 +50,7 @@ class _BillsScreenState extends State<BillsScreen> {
     try {
       final count = await BillRepo.raiseAll(
         context.read<Session>().actor,
-        monthId: store.monthId,
+        monthId: _khaataMonth,
         accounts: store.khaataCustomers,
         monthDeliveries: store.monthDeliveries,
       );
@@ -85,7 +93,7 @@ class _BillsScreenState extends State<BillsScreen> {
               if (isPartner) ...[
                 const SizedBox(height: 14),
                 PrimaryButton(
-                  label: 'Raise ${monthShort(store.monthId)} bills',
+                  label: 'Raise ${monthShort(_khaataMonth)} bills',
                   busy: _busy,
                   onPressed: store.khaataCustomers.isEmpty ? null : _raiseAll,
                 ),
@@ -115,7 +123,9 @@ class _BillsScreenState extends State<BillsScreen> {
           EmptyNote(
             _onlyUnpaid
                 ? 'Every bill is settled.'
-                : 'No bills yet. Raise them above, or close the month.',
+                : 'No bills yet. A bill is raised from the days of milk '
+                      'that have gone out — and only once a rate has been '
+                      'agreed for them, in Settle days.',
           )
         else
           for (final b in bills) _BillCard(key: ValueKey(b.id), bill: b),

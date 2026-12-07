@@ -111,9 +111,29 @@ class _UdhaarCardState extends State<_UdhaarCard> {
   num? get _typedLitres => num.tryParse(_litres.text.trim());
   num? get _typedRate => num.tryParse(_rate.text.trim());
 
-  /// Both terms have to be real numbers before anything is saved. Left blank,
-  /// the old value would quietly stand and nobody would know which it was.
-  bool get _termsFilled => (_typedRate ?? 0) > 0 && (_typedLitres ?? -1) >= 0;
+  /// How much milk a day. That is all a khaata needs to start.
+  ///
+  /// The rate used to be required here too, and it had no business being
+  /// — milk goes out before anybody has agreed what it is worth, and
+  /// what it was worth is settled every ten days afterwards. Insisting
+  /// on one made somebody type a figure nobody had agreed, just to let a
+  /// customer start taking milk.
+  /// Nothing at all, in the end.
+  ///
+  /// The rate went first, and the litres a day went after it for the same
+  /// reason: neither is a fact about the customer, both are hints to the
+  /// round and the settling, and a khaata that cannot be opened until
+  /// somebody guesses them is a khaata the farm opens by guessing. Milk
+  /// can start going out today and both can be filled in when they are
+  /// known — which is the week after, usually.
+  bool get _termsFilled => true;
+
+  /// Whether a rate has been agreed and written down, which is what the
+  /// month's estimate needs before it can say anything.
+  bool get _rateKnown => (_typedRate ?? 0) > 0;
+
+  /// And how much milk a day, which it needs too.
+  bool get _litresKnown => (_typedLitres ?? 0) > 0;
 
   /// Bills one customer for the milk they have taken this month, without
   /// waiting for the month to end.
@@ -231,7 +251,7 @@ class _UdhaarCardState extends State<_UdhaarCard> {
               children: [
                 Expanded(
                   child: Field(
-                    label: 'Rate / litre',
+                    label: 'Rate / litre (if agreed)',
                     controller: _rate,
                     keyboardType: TextInputType.number,
                     onChanged: (_) => setState(() {}),
@@ -257,29 +277,33 @@ class _UdhaarCardState extends State<_UdhaarCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _termsFilled
+                    _rateKnown && _litresKnown
                         ? rs((_typedLitres ?? 0) * (_typedRate ?? 0) * 30)
                         : '—',
                     style: T.num22.copyWith(color: T.accent800),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    _termsFilled
+                    _rateKnown && _litresKnown
                         ? 'A month at this rate — '
                               '${qty(_typedLitres ?? 0)} L a day × '
                               '${rs(_typedRate ?? 0)} × 30 days'
-                        : 'Fill in the rate and the litres a day.',
+                        : 'Leave the rate empty until it is agreed. Milk '
+                              'goes out first and what it was worth is '
+                              'settled every ten days, in Settle days.',
                     style: T.meta,
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 5),
-            Text(
-              'An estimate. The real bill is whatever milk actually went out, '
-              'day by day.',
-              style: T.meta,
-            ),
+            if (_rateKnown) ...[
+              const SizedBox(height: 5),
+              Text(
+                'An estimate. The real bill is whatever milk actually went '
+                'out, day by day, at whatever rate is settled on.',
+                style: T.meta,
+              ),
+            ],
             const SizedBox(height: 12),
             if (canWrite)
               Row(

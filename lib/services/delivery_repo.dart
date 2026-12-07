@@ -195,4 +195,133 @@ class DeliveryRepo {
 
     return (changed: open.length, billed: billed, was: was, now: now);
   }
+
+  /// Correcting a day of the round: its litres, or the day it belongs to.
+  ///
+  /// The farm walked into this one straight away — "mene entry kr di per
+  /// date select krna bhool gaya". A day of milk could be marked and never
+  /// touched again, and the one thing most likely to be wrong about it was
+  /// the only thing nothing could change: which day it was.
+  ///
+  /// Moving it is a delete and a write, because the day *is* the id — one
+  /// record a customer a milking a day, which is what stops two phones
+  /// billing the same milk twice. Everything else on it comes across
+  /// unchanged, the rate included: moving a day to the right date is not
+  /// agreeing a new price for it.
+  ///
+  /// Never a day already on a bill. The customer has been asked for that
+  /// figure and may be holding a paper with it on; a day that moved or
+  /// changed its litres underneath a bill would leave the farm's copy and
+  /// his saying different things, with the farm the one that changed.
+  static Future<void> correct(
+    Actor actor,
+    Delivery day, {
+    num? litres,
+    DateTime? date,
+  }) async {
+    if (day.isBilled) {
+      throw StateError(
+        'That day is already on a bill, so it cannot be changed here. '
+        'Correct the bill instead.',
+      );
+    }
+
+    final toLitres = litres ?? day.litres;
+    if (toLitres <= 0) throw StateError('How many litres?');
+
+    final on = date == null
+        ? day.date
+        : DateTime(date.year, date.month, date.day);
+    if (on.isAfter(DateTime.now())) {
+      throw StateError('The round cannot be walked in advance.');
+    }
+
+    final moved = Delivery.dayKey(on) != Delivery.dayKey(day.date);
+    if (!moved && toLitres == day.litres) return;
+
+    if (moved) {
+      // The same milk, on the day it actually went out.
+      final to = Delivery.idFor(day.customerId, on, day.shift);
+      await Db.deliveries.doc(to).set({
+        'customerId': day.customerId,
+        'customerName': day.customerName,
+        'date': Timestamp.fromDate(on),
+        'monthId': monthIdOf(on),
+        'litres': toLitres,
+        if (day.rateAgreed) 'rate': day.rate,
+        'slot': day.slot,
+        if (day.shift != null) 'shift': day.shift,
+        'deliveredBy': actor.uid,
+        'deliveredByName': day.deliveredByName,
+        'billed': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      await Db.deliveries.doc(day.id).delete();
+    } else {
+      await Db.deliveries.doc(day.id).update({'litres': toLitres});
+    }
+
+    // The round's own tally follows the milk: off the day it was on, onto
+    // the day it turned out to be.
+    if (moved) {
+      await RiderRepo.countDelivery(
+        actor,
+        dayKey: dayKeyOf(day.date),
+        litres: -day.litres,
+      );
+      await RiderRepo.countDelivery(
+        actor,
+        dayKey: dayKeyOf(on),
+        litres: toLitres,
+      );
+    } else if (toLitres != day.litres) {
+      await RiderRepo.countDelivery(
+        actor,
+        dayKey: dayKeyOf(day.date),
+        litres: toLitres - day.litres,
+      );
+    }
+
+    await Log.write(
+      actor,
+      LogKind.udhaar,
+      'corrected ${day.customerName} — '
+      '${qty(day.litres)} L on ${fmtDate(day.date)} becomes '
+      '${qty(toLitres)} L on ${fmtDate(on)}',
+      refType: 'delivery',
+      refId: moved ? Delivery.idFor(day.customerId, on, day.shift) : day.id,
+    );
+  }
+
+  /// Taking a day off the round altogether.
+  ///
+  /// The master's, because it is milk leaving the books: a day removed is
+  /// milk the customer will never be asked to pay for. Whoever marked it
+  /// can correct it; only the master can say it never happened.
+  ///
+  /// A day on a bill stays — the customer has already been asked for it.
+  static Future<void> remove(Actor actor, Delivery day) async {
+    if (day.isBilled) {
+      throw StateError(
+        'That day is already on a bill, so it cannot be taken off here. '
+        'Correct the bill instead.',
+      );
+    }
+
+    await Db.deliveries.doc(day.id).delete();
+    await RiderRepo.countDelivery(
+      actor,
+      dayKey: dayKeyOf(day.date),
+      litres: -day.litres,
+    );
+
+    await Log.write(
+      actor,
+      LogKind.udhaar,
+      'took ${qty(day.litres)} L off ${day.customerName}\'s round — '
+      '${fmtDate(day.date)}${day.shift == null ? '' : ' (${day.shift})'}',
+      refType: 'delivery',
+      refId: day.id,
+    );
+  }
 }

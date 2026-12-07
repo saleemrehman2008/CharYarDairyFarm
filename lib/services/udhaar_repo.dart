@@ -132,8 +132,12 @@ class UdhaarRepo {
     await Log.write(
       actor,
       LogKind.udhaar,
-      'approved a khaata for ${account.name} '
-      'at ${rs(rate ?? account.rate)} / L',
+      // The rate only when there is one. A khaata is opened before anybody
+      // has agreed what a litre is worth — see [DeliveryRepo.setRateOver] —
+      // and a log line reading "at Rs 0 / L" would be the record saying
+      // something nobody said.
+      'approved a khaata for ${account.name}'
+      '${(rate ?? account.rate) > 0 ? ' at ${rs(rate ?? account.rate)} / L' : ', rate still to be agreed'}',
       refType: 'udhaar',
       refId: account.uid,
     );
