@@ -39,12 +39,14 @@ class UdhaarRegistrationsScreen extends StatelessWidget {
           // customer's own phone, because the account's id was his sign-in
           // — so the round could not carry a household with no smartphone
           // in it, which is most of them.
-          PrimaryButton(
-            label: 'Add a customer',
-            icon: Icons.person_add_alt_1_outlined,
-            onPressed: () => showKhaataByHand(context),
-          ),
-          const SizedBox(height: 16),
+          if (context.watch<Session>().canWrite) ...[
+            PrimaryButton(
+              label: 'Add a customer',
+              icon: Icons.person_add_alt_1_outlined,
+              onPressed: () => showKhaataByHand(context),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           if (accounts.isEmpty)
             const EmptyNote('No khaata registrations yet.')
@@ -172,6 +174,11 @@ class _UdhaarCardState extends State<_UdhaarCard> {
   Widget build(BuildContext context) {
     final a = widget.account;
     final actor = context.read<Session>().actor;
+    // A silent investor has money in the farm and no hand in running
+    // it. He reads this page like any other and is offered nothing to
+    // press — see [Session.canWrite]. The rules refuse him anyway; a
+    // button hidden is the courtesy, the rule is the guarantee.
+    final canWrite = context.watch<Session>().canWrite;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: T.gap),
@@ -274,41 +281,42 @@ class _UdhaarCardState extends State<_UdhaarCard> {
               style: T.meta,
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                if (a.status == UdhaarStatus.pending)
-                  GhostButton(
-                    label: 'Approve khaata',
-                    icon: Icons.check,
-                    onPressed: _busy || !_termsFilled
-                        ? null
-                        : () => _run(
-                            () => UdhaarRepo.approve(
-                              actor,
-                              a,
-                              rate: _typedRate,
-                              litresPerDay: _typedLitres,
+            if (canWrite)
+              Row(
+                children: [
+                  if (a.status == UdhaarStatus.pending)
+                    GhostButton(
+                      label: 'Approve khaata',
+                      icon: Icons.check,
+                      onPressed: _busy || !_termsFilled
+                          ? null
+                          : () => _run(
+                              () => UdhaarRepo.approve(
+                                actor,
+                                a,
+                                rate: _typedRate,
+                                litresPerDay: _typedLitres,
+                              ),
+                              '${a.name} now has a khaata',
                             ),
-                            '${a.name} now has a khaata',
-                          ),
-                  )
-                else
-                  GhostButton(
-                    label: 'Save rate & litres',
-                    onPressed: _busy || !_termsFilled
-                        ? null
-                        : () => _run(
-                            () => UdhaarRepo.setTerms(
-                              actor,
-                              a,
-                              rate: _typedRate!,
-                              litresPerDay: _typedLitres!,
+                    )
+                  else
+                    GhostButton(
+                      label: 'Save rate & litres',
+                      onPressed: _busy || !_termsFilled
+                          ? null
+                          : () => _run(
+                              () => UdhaarRepo.setTerms(
+                                actor,
+                                a,
+                                rate: _typedRate!,
+                                litresPerDay: _typedLitres!,
+                              ),
+                              'Saved',
                             ),
-                            'Saved',
-                          ),
-                  ),
-              ],
-            ),
+                    ),
+                ],
+              ),
             if (a.status == UdhaarStatus.pending) ...[
               const SizedBox(height: 8),
               GhostButton(
@@ -336,35 +344,36 @@ class _UdhaarCardState extends State<_UdhaarCard> {
                 style: T.meta,
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  // Ten days at a time, at the rate the two of them
-                  // settle on afterwards — which is how the milk is
-                  // actually sold. See [showSettleDays].
-                  GhostButton(
-                    label: 'Settle days',
-                    icon: Icons.event_available_outlined,
-                    compact: true,
-                    onPressed: _busy
-                        ? null
-                        : () => showSettleDays(context, a, widget.open),
-                  ),
-                  GhostButton(
-                    label: 'Bill now',
-                    icon: Icons.receipt_outlined,
-                    compact: true,
-                    onPressed: _busy ? null : () => _billNow(a),
-                  ),
-                  GhostButton(
-                    label: 'Close khaata',
-                    compact: true,
-                    danger: true,
-                    onPressed: _busy ? null : () => _closeKhaata(a),
-                  ),
-                ],
-              ),
+              if (canWrite)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    // Ten days at a time, at the rate the two of them
+                    // settle on afterwards — which is how the milk is
+                    // actually sold. See [showSettleDays].
+                    GhostButton(
+                      label: 'Settle days',
+                      icon: Icons.event_available_outlined,
+                      compact: true,
+                      onPressed: _busy
+                          ? null
+                          : () => showSettleDays(context, a, widget.open),
+                    ),
+                    GhostButton(
+                      label: 'Bill now',
+                      icon: Icons.receipt_outlined,
+                      compact: true,
+                      onPressed: _busy ? null : () => _billNow(a),
+                    ),
+                    GhostButton(
+                      label: 'Close khaata',
+                      compact: true,
+                      danger: true,
+                      onPressed: _busy ? null : () => _closeKhaata(a),
+                    ),
+                  ],
+                ),
             ],
 
             if (a.status == UdhaarStatus.closed) ...[
@@ -377,16 +386,17 @@ class _UdhaarCardState extends State<_UdhaarCard> {
                 style: T.meta,
               ),
               const SizedBox(height: 8),
-              GhostButton(
-                label: 'Reopen khaata',
-                compact: true,
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        () => UdhaarRepo.reopen(actor, a),
-                        '${a.name} is back on the round',
-                      ),
-              ),
+              if (canWrite)
+                GhostButton(
+                  label: 'Reopen khaata',
+                  compact: true,
+                  onPressed: _busy
+                      ? null
+                      : () => _run(
+                          () => UdhaarRepo.reopen(actor, a),
+                          '${a.name} is back on the round',
+                        ),
+                ),
             ],
           ],
         ),

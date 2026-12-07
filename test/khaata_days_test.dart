@@ -127,6 +127,7 @@ void main() {
   });
 
   _unpriced();
+  _whoMayWrite();
 
   group('days already on a bill', () {
     test('are known by the flag, whichever way it was set', () {
@@ -210,6 +211,42 @@ void _unpriced() {
       final waiting = mixed.where((d) => !d.rateAgreed).toList();
       expect(waiting.fold<num>(0, (a, d) => a + d.litres), 11);
       expect(waiting.fold<num>(0, (a, d) => a + d.amount), 0);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Who may change any of it.
+//
+// The farm said it plainly: founders means the founders who are not silent.
+// A silent investor has money in the farm and no hand in running it — he
+// reads every figure and moves none of them, which is also why he can never
+// be suspected of having moved one.
+void _whoMayWrite() {
+  group('the silent investor', () {
+    test('reads the books like the rest of them', () {
+      expect(Role.silent.seesTheBooks, isTrue);
+      expect(Role.silent.holdsCapital, isTrue);
+    });
+
+    test('and changes nothing at all', () {
+      expect(Role.silent.readOnly, isTrue);
+      expect(Role.silent.isPartner, isFalse);
+    });
+  });
+
+  group('the founders who run the farm', () {
+    test('are the master and the co-founders, and they may write', () {
+      expect(Role.master.isPartner, isTrue);
+      expect(Role.investor.isPartner, isTrue);
+      expect(Role.master.readOnly, isFalse);
+      expect(Role.investor.readOnly, isFalse);
+    });
+
+    test('and nobody else is one', () {
+      expect(Role.staff.isPartner, isFalse);
+      expect(Role.customer.isPartner, isFalse);
+      expect(Role.silent.isPartner, isFalse);
     });
   });
 }
