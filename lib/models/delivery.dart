@@ -1,11 +1,17 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'helpers.dart';
 
-/// One day's milk to one khaata customer.
+/// One milking's milk to one khaata customer.
 ///
-/// The document id is `customerId_YYYY-MM-DD`, so marking the same day twice
-/// overwrites rather than doubles — which matters when two co-founders are both
-/// out on the round with the app open.
+/// The document id is `customerId_YYYY-MM-DD_milking`, so marking the same
+/// milking twice overwrites rather than doubles — which matters when two
+/// co-founders are both out on the round with the app open. Morning and
+/// evening are two ids and never collide, because they are two lots of milk.
+///
+/// Days written before the round knew about milkings have an id with no
+/// milking on the end and nothing in [shift]. They are read, billed and
+/// corrected exactly as they always were, and they count as the whole of
+/// that day.
 class Delivery {
   Delivery({
     required this.id,
@@ -16,6 +22,7 @@ class Delivery {
     required this.litres,
     required this.rate,
     required this.slot,
+    this.shift,
     required this.deliveredByName,
     this.billId,
     this.billed = false,
@@ -29,7 +36,14 @@ class Delivery {
   final String monthId;
   final num litres;
   final num rate;
+
+  /// Which round the customer is on — morning or evening. His standing
+  /// arrangement, not what this record is about.
   final String slot;
+
+  /// Which milking this milk came from. Null on a day written before the
+  /// round counted them separately, which means "the whole of that day".
+  final String? shift;
   final String deliveredByName;
 
   /// Set once the month's bill has been raised, so a delivery is never billed
@@ -43,12 +57,25 @@ class Delivery {
 
   final DateTime createdAt;
 
+  /// What this day is worth, which is nothing until a rate is agreed.
   num get amount => litres * rate;
+
+  /// Whether anybody has said what a litre was worth on this day.
+  ///
+  /// Milk goes out first and the rate is settled every ten days, so a
+  /// day sits here with litres and no price on it. Nothing may be billed
+  /// until this is true — a bill for milk at no rate is a bill for
+  /// nothing, handed to somebody who took real milk.
+  bool get rateAgreed => rate > 0;
+
   bool get isBilled => billed || billId != null;
 
-  /// `customerId_YYYY-MM-DD`
-  static String idFor(String customerId, DateTime date) =>
-      '${customerId}_${dayKey(date)}';
+  /// `customerId_YYYY-MM-DD_milking`, and without the milking for a day
+  /// written before the round counted them.
+  static String idFor(String customerId, DateTime date, [String? shift]) =>
+      shift == null || shift.isEmpty
+      ? '${customerId}_${dayKey(date)}'
+      : '${customerId}_${dayKey(date)}_$shift';
 
   static String dayKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-'
@@ -67,6 +94,7 @@ class Delivery {
       litres: n(m['litres']),
       rate: n(m['rate']),
       slot: s(m['slot']).isEmpty ? 'morning' : s(m['slot']),
+      shift: s(m['shift']).isEmpty ? null : s(m['shift']),
       deliveredByName: s(m['deliveredByName']),
       billId: m['billId'] == null ? null : s(m['billId']),
       billed: b(m['billed']),

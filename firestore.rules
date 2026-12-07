@@ -548,20 +548,23 @@ service cloud.firestore {
     // ---- The daily milk round ----
     // Staff write it; the customer may read their own days so they can check
     // the bill against what they actually took.
-    // Milk is marked delivered by the person who actually handed it over.
-    // A co-founder tapping it by mistake would put milk on a bill that never
-    // left the van, so the button is gone from their app and refused here.
-    // The master can still correct a mistake — somebody has to be able to.
+    // Milk is marked delivered by whoever actually handed it over.
+    //
+    // This was the delivery man's and the master's alone, and a co-founder
+    // could do nothing but stamp a day as billed. The reasoning was that a
+    // co-founder tapping by mistake puts milk on a bill that never left the
+    // van. The farm has asked for it the other way and the farm is right:
+    // four of them run the round between them, most of the customers have
+    // no phone to mark anything from, and a round only one man can write is
+    // a round that stops when he is busy. A mistake is visible — every day
+    // carries who marked it, and the activity log carries every correction.
     match /deliveries/{id} {
       allow read: if canSeeRound()
         || (signedIn() && resource.data.customerId == request.auth.uid);
 
-      allow create: if isDelivery() || isMaster();
-      allow delete: if isDelivery() || isMaster();
-
-      allow update: if isDelivery() || isMaster()
-        // A partner may stamp a day as billed, and nothing else about it.
-        || (isPartner() && changedKeys().hasOnly(['billId', 'billed']));
+      allow create: if isDelivery() || isPartner();
+      allow delete: if isDelivery() || isPartner();
+      allow update: if isDelivery() || isPartner();
     }
 
     // A rider's day: what milk went out with him, what came back, and the

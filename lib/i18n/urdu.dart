@@ -1913,4 +1913,6 @@ const Map<String, String> urduScript = {
       'وہی نام، وہی دن، وہی رقم اور وہی ہیڈنگ ایک سے زیادہ بار۔ ہو سکتا ہے اصلی ہو — مگر فِگر سب سے زیادہ اِسی طرح غلط ہوتا ہے۔',
   'What the farm holds is out by %s against what it should hold. It is nearly always one entry typed twice or one never typed at all.':
       'فارم کے پاس جو ہے اور جو ہونا چاہیے، اُن میں %s کا فرق ہے۔ عام طور پر یا ایک اینٹری دو بار لکھی گئی ہے یا ایک لکھی ہی نہیں گئی۔',
+  '%s L on his khaata': '%s لیٹر اُس کے کھاتے پر',
+  'Tap to pick a day': 'دن چننے کے لیے دبائیں',
 };

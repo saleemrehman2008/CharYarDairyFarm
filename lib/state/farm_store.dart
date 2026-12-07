@@ -384,6 +384,15 @@ class FarmStore extends ChangeNotifier implements RoundData {
   @override
   List<Delivery> get monthDeliveries => _deliveries;
 
+  /// Every day of milk nobody has been billed for yet, whatever month
+  /// it fell in.
+  ///
+  /// Settling ten days has to work from this and not from the month:
+  /// the ten days being settled on the 3rd of December are mostly
+  /// November's, and a list that began on the 1st would offer the
+  /// farm three of them.
+  List<Delivery> get unbilledDeliveries => _unbilled;
+
   @override
   String get monthId => month.id;
 
@@ -1289,8 +1298,13 @@ class FarmStore extends ChangeNotifier implements RoundData {
       _monthTxns = v;
       notifyListeners();
     });
+    // Not this period's id — the calendar month's. A delivery carries the
+    // customer's month and always has; asking for it under the farm's
+    // period id found nothing the moment the two stopped matching.
     _deliverySub?.cancel();
-    _deliverySub = Db.watchMonthDeliveries(monthId).listen((v) {
+    _deliverySub = Db.watchMonthDeliveries(monthIdOf(DateTime.now())).listen((
+      v,
+    ) {
       _deliveries = v;
       notifyListeners();
     });

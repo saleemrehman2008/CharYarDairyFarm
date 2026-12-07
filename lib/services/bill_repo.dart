@@ -33,8 +33,14 @@ class BillRepo {
     required String monthId,
     required List<Delivery> monthDeliveries,
   }) async {
+    // Only days somebody has agreed a rate for. The rest are milk that
+    // has gone out and not been priced yet — see [Delivery.rateAgreed] —
+    // and billing them would hand the customer a bill for nothing in
+    // return for real milk, and take the day off the books while it did.
     final candidates = monthDeliveries
-        .where((d) => d.customerId == account.uid && !d.isBilled)
+        .where(
+          (d) => d.customerId == account.uid && !d.isBilled && d.rateAgreed,
+        )
         .toList();
 
     final billRef = Db.bills.doc(Bill.idFor(account.uid, monthId));
@@ -54,7 +60,7 @@ class BillRepo {
         final snap = await tx.get(Db.deliveries.doc(d.id));
         if (!snap.exists) continue;
         final live = Delivery.fromDoc(snap);
-        if (!live.isBilled) fresh.add(live);
+        if (!live.isBilled && live.rateAgreed) fresh.add(live);
       }
 
       // Nothing new. A bill with no milk in it is only worth raising when

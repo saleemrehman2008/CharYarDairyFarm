@@ -46,6 +46,23 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
         _day.day == now.day;
   }
 
+  /// The calendar, for a day further back than the arrows are worth.
+  ///
+  /// Never forward of today: the round cannot be walked in advance, and
+  /// milk marked for tomorrow is milk on a bill that has not left the
+  /// shed. A year back is as far as it goes, which is further than any
+  /// round anybody is still arguing about.
+  Future<void> _pickDay() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(now.year - 1, now.month, now.day),
+      lastDate: now,
+    );
+    if (picked != null && mounted) setState(() => _day = picked);
+  }
+
   void _shiftDay(int days) {
     final next = _day.add(Duration(days: days));
     // The round cannot be done in advance.
@@ -58,13 +75,29 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     final store = context.watch<RoundData>();
     final customers = store.khaataCustomers;
     final dayKey = Delivery.dayKey(_day);
+    // Keyed by the customer *and* the milking, because a house taking milk
+    // morning and evening has two lots of milk on one day and the round has
+    // to be able to mark one without wiping the other.
     final marked = {
       for (final d in store.monthDeliveries)
-        if (Delivery.dayKey(d.date) == dayKey) d.customerId: d,
+        if (Delivery.dayKey(d.date) == dayKey)
+          '${d.customerId}|${d.shift ?? ''}': d,
     };
 
+    /// What this customer already has marked for this milking.
+    ///
+    /// A day written before the round counted milkings carries none, and
+    /// belongs to the one round that customer was on — so it is only
+    /// offered back there, where it has always been.
+    Delivery? markedFor(UdhaarAccount c, String slot) =>
+        marked['${c.uid}|$slot'] ??
+        (c.slot == slot ? marked['${c.uid}|'] : null);
+
+    // A house can be on one round or on both. "Both" is the one the farm
+    // actually asked for: milk twice a day, counted twice, billed as two
+    // lots at whatever each was worth.
     bool inSlot(String slot, String theirs) =>
-        (theirs == 'evening') == (slot == 'evening');
+        theirs == 'both' || (theirs == 'evening') == (slot == 'evening');
 
     // One list of doors, not two. The rider walks a street, not a category —
     // so a khaata house and an order house sit in the same list, in name
@@ -72,7 +105,12 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
     List<_Stop> stopsIn(String slot) => <_Stop>[
       for (final c in customers)
         if (inSlot(slot, c.slot))
-          _Stop(name: c.name, account: c, delivery: marked[c.uid]),
+          _Stop(
+            name: c.name,
+            account: c,
+            delivery: markedFor(c, slot),
+            shift: slot,
+          ),
       for (final o in store.roundOrders)
         if (o.dueOn(dayKey) && inSlot(slot, o.slot))
           _Stop(name: o.customerName, order: o),
@@ -112,12 +150,28 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
                     tooltip: 'Previous day',
                   ),
                   Expanded(
-                    child: Text(
-                      _isToday
-                          ? '${l.t('Today')} · ${fmtDate(_day)}'
-                          : fmtDateFull(_day),
-                      textAlign: TextAlign.center,
-                      style: T.cardTitle,
+                    child: InkWell(
+                      onTap: _pickDay,
+                      borderRadius: BorderRadius.circular(T.radiusSm),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          children: [
+                            Text(
+                              _isToday
+                                  ? '${l.t('Today')} · ${fmtDate(_day)}'
+                                  : fmtDateFull(_day),
+                              textAlign: TextAlign.center,
+                              style: T.cardTitle,
+                            ),
+                            Text(
+                              l.t('Tap to pick a day'),
+                              textAlign: TextAlign.center,
+                              style: T.meta.copyWith(fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                   IconButton(
@@ -227,10 +281,11 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
           for (final stop in stops)
             if (stop.account != null)
               _RoundRow(
-                key: ValueKey('${stop.account!.uid}_$dayKey'),
+                key: ValueKey('${stop.account!.uid}_${dayKey}_${stop.shift}'),
                 account: stop.account!,
                 delivery: stop.delivery,
                 day: _day,
+                shift: stop.shift,
               )
             else
               _OrderRow(
@@ -251,12 +306,21 @@ class _DeliveriesScreenState extends State<DeliveriesScreen> {
 
 /// One door on the round: either a khaata house or a shop order.
 class _Stop {
-  const _Stop({required this.name, this.account, this.delivery, this.order});
+  const _Stop({
+    required this.name,
+    this.account,
+    this.delivery,
+    this.order,
+    this.shift,
+  });
 
   final String name;
   final UdhaarAccount? account;
   final Delivery? delivery;
   final FarmOrder? order;
+
+  /// Which milking this stop is for, on a khaata house.
+  final String? shift;
 
   bool done(String dayKey) =>
       account != null ? delivery != null : order!.deliveredOn(dayKey);
@@ -462,10 +526,14 @@ class _RoundRow extends StatefulWidget {
     required this.account,
     required this.delivery,
     required this.day,
+    this.shift,
   });
 
   final UdhaarAccount account;
   final Delivery? delivery;
+
+  /// Which milking this row marks — morning or evening.
+  final String? shift;
   final DateTime day;
 
   @override
@@ -513,6 +581,7 @@ class _RoundRowState extends State<_RoundRow> {
         widget.account,
         litres: litres,
         date: widget.day,
+        shift: widget.shift,
       );
       if (!mounted) return;
       // On the last day of the month marking a delivery also raises that
@@ -540,11 +609,17 @@ class _RoundRowState extends State<_RoundRow> {
     final l = L.of(context);
     final a = widget.account;
     final litres = num.tryParse(_litres.text.trim()) ?? 0;
-    // Marking milk delivered is the rider's job. A co-founder tapping it by
-    // mistake would put milk on somebody's bill that never left the van.
+    // Whoever handed the milk over marks it — the delivery man, or any of
+    // the four of them. It was the delivery man's alone, on the reasoning
+    // that a co-founder tapping by mistake puts milk on a bill that never
+    // left the van. The farm asked for it the other way and the farm is
+    // right: four of them run the round between them, and a round only one
+    // man can write is a round that stops when he is busy. The day carries
+    // who marked it, and every correction is in the activity log.
     final role = context.watch<Session>().role;
-    final canMark = role == Role.staff;
-    final canUndo = role == Role.master;
+    final founder = role == Role.master || role == Role.investor;
+    final canMark = role == Role.staff || founder;
+    final canUndo = founder;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: T.gap),
@@ -573,22 +648,14 @@ class _RoundRowState extends State<_RoundRow> {
               ],
             ),
             const SizedBox(height: 2),
+            // No rate on this card, on purpose. What a litre was worth is
+            // agreed every ten days, after the milk has gone — see
+            // Settle days. Asking it at the gate asked the wrong man.
             Text(
-              '${a.rate <= 0 ? l.t('No rate set') : '${rs(a.rate)} / L'} · '
               '${l.t2('usually %s L', qty(a.litresPerDay))} · '
               '${l.t('nothing to collect, billed at month end')}',
-              style: T.meta.copyWith(color: a.rate <= 0 ? T.alert : T.n700),
+              style: T.meta,
             ),
-            if (a.rate <= 0) ...[
-              const SizedBox(height: 4),
-              Text(
-                l.t(
-                  'Set a rate in Khaata sign-ups before delivering, or this '
-                  'milk is billed at nothing.',
-                ),
-                style: T.meta.copyWith(color: T.alert),
-              ),
-            ],
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -619,8 +686,8 @@ class _RoundRowState extends State<_RoundRow> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
-                      litres > 0 ? rs(litres * a.rate) : '',
-                      style: T.bodyMid,
+                      litres > 0 ? l.t2('%s L on his khaata', qty(litres)) : '',
+                      style: T.meta,
                     ),
                   ),
                 ),

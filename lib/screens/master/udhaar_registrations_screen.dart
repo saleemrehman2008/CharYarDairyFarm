@@ -10,6 +10,8 @@ import '../../theme/tokens.dart';
 import '../../util/money.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/ui.dart';
+import 'khaata_by_hand.dart';
+import 'settle_days.dart';
 
 /// Customers asking for monthly credit, and the limit each one gets.
 class UdhaarRegistrationsScreen extends StatelessWidget {
@@ -32,6 +34,18 @@ class UdhaarRegistrationsScreen extends StatelessWidget {
             style: T.meta,
           ),
           const SizedBox(height: 14),
+
+          // Opening one by hand. Until now a khaata could only begin on the
+          // customer's own phone, because the account's id was his sign-in
+          // — so the round could not carry a household with no smartphone
+          // in it, which is most of them.
+          PrimaryButton(
+            label: 'Add a customer',
+            icon: Icons.person_add_alt_1_outlined,
+            onPressed: () => showKhaataByHand(context),
+          ),
+          const SizedBox(height: 16),
+
           if (accounts.isEmpty)
             const EmptyNote('No khaata registrations yet.')
           else
@@ -42,6 +56,12 @@ class UdhaarRegistrationsScreen extends StatelessWidget {
                 days: store.monthDeliveries
                     .where((d) => d.customerId == a.uid)
                     .toList(),
+                // Settling ten days works from everything still unbilled,
+                // whatever month it fell in — the ten days settled on the
+                // 3rd of December are mostly November's.
+                open: store.unbilledDeliveries
+                    .where((d) => d.customerId == a.uid)
+                    .toList(),
               ),
         ],
       ),
@@ -50,13 +70,21 @@ class UdhaarRegistrationsScreen extends StatelessWidget {
 }
 
 class _UdhaarCard extends StatefulWidget {
-  const _UdhaarCard({super.key, required this.account, this.days = const []});
+  const _UdhaarCard({
+    super.key,
+    required this.account,
+    this.days = const [],
+    this.open = const [],
+  });
 
   final UdhaarAccount account;
 
   /// This month's deliveries for this customer, so the farm can see what has
   /// actually gone out rather than only what it comes to.
   final List<Delivery> days;
+
+  /// Every day of his nobody has been billed for, whatever month.
+  final List<Delivery> open;
 
   @override
   State<_UdhaarCard> createState() => _UdhaarCardState();
@@ -312,6 +340,17 @@ class _UdhaarCardState extends State<_UdhaarCard> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
+                  // Ten days at a time, at the rate the two of them
+                  // settle on afterwards — which is how the milk is
+                  // actually sold. See [showSettleDays].
+                  GhostButton(
+                    label: 'Settle days',
+                    icon: Icons.event_available_outlined,
+                    compact: true,
+                    onPressed: _busy
+                        ? null
+                        : () => showSettleDays(context, a, widget.open),
+                  ),
                   GhostButton(
                     label: 'Bill now',
                     icon: Icons.receipt_outlined,

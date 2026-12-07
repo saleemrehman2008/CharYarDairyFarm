@@ -1778,4 +1778,6 @@ const Map<String, String> romanUrdu = {
       'Wohi naam, wohi din, wohi raqam aur wohi heading ek se zyada bar. Ho sakta hai asli ho — magar figure sab se zyada isi tarah ghalat hota hai.',
   'What the farm holds is out by %s against what it should hold. It is nearly always one entry typed twice or one never typed at all.':
       'Farm ke paas jo hai aur jo hona chahiye, un mein %s ka farq hai. Aam tor par ya ek entry do bar likhi gayi hai ya ek likhi hi nahi gayi.',
+  '%s L on his khaata': '%s L us ke khaate par',
+  'Tap to pick a day': 'Din chunne ke liye dabaen',
 };

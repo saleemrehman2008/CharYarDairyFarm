@@ -41,6 +41,80 @@ class UdhaarRepo {
     );
   }
 
+  /// A khaata opened by one of the four, for somebody who will never hold
+  /// the app.
+  ///
+  /// Every khaata until now began on the customer's own phone, because the
+  /// account's id *was* his sign-in — and that quietly decided who the farm
+  /// was allowed to sell milk to on credit. Most of the round is households
+  /// with no smartphone between them. They were on the books as a name
+  /// typed on an entry, with no khaata, no round, and no bill.
+  ///
+  /// So this one carries an id of its own instead of a sign-in's. Nothing
+  /// else about it is different: the round marks it, the month bills it,
+  /// the money comes off it the same way. If that customer ever does sign
+  /// in, he opens a khaata of his own — these two never become one, and
+  /// anybody looking at two accounts with the same name should close one.
+  ///
+  /// Approved as it is written. There is nobody to approve it to: the
+  /// partner adding him is the approval, and asking him to approve his own
+  /// typing on the next screen is a step that teaches nothing.
+  static Future<UdhaarAccount> addByHand(
+    Actor actor, {
+    required String name,
+    required String mobile,
+    required String address,
+    required String slot,
+    required num litresPerDay,
+    required num rate,
+  }) async {
+    final said = name.trim();
+    if (said.isEmpty) throw StateError('A khaata needs a name.');
+
+    final doc = Db.udhaarAccounts.doc();
+    final now = DateTime.now();
+    await doc.set({
+      'name': said,
+      'address': address.trim(),
+      'mobile': mobile.trim(),
+      'slot': slot,
+      'litresPerDay': litresPerDay,
+      'rate': rate,
+      'balance': 0,
+      'status': 'approved',
+      'addedByHand': true,
+      'approvedBy': actor.uid,
+      'approvedByName': actor.name,
+      'approvedAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    await Log.write(
+      actor,
+      LogKind.udhaar,
+      'opened a khaata for $said by hand — ${qty(litresPerDay)} L/day '
+      'at ${rs(rate)} / L',
+      refType: 'udhaar',
+      refId: doc.id,
+    );
+
+    return UdhaarAccount(
+      uid: doc.id,
+      name: said,
+      address: address.trim(),
+      mobile: mobile.trim(),
+      slot: slot,
+      litresPerDay: litresPerDay,
+      rate: rate,
+      balance: 0,
+      status: UdhaarStatus.approved,
+      approvedBy: actor.uid,
+      approvedByName: actor.name,
+      approvedAt: now,
+      createdAt: now,
+    );
+  }
+
   static Future<void> approve(
     Actor actor,
     UdhaarAccount account, {
