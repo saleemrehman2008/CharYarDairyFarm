@@ -230,7 +230,7 @@ void main() {
       expect(settledByRows(rows)['x2'], 7000);
     });
 
-    test("but an advance coming back off a wage is not settling it", () {
+    test('but an advance coming back off a wage is not settling it', () {
       // It points at the wage so it can be found again. Counted here, a
       // wage that really was part-paid would look settled.
       final rows = [

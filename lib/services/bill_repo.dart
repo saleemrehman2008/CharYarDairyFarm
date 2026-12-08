@@ -125,7 +125,7 @@ class BillRepo {
     // receipt of its own. See [takePayment].
     if (thisMonth > 0) {
       try {
-        await TxnRepo.add(
+        final rowId = await TxnRepo.add(
           actor: actor,
           monthId: MonthRepo.bookingId,
           type: TxnType.sale,
@@ -142,6 +142,8 @@ class BillRepo {
               '${topUp ? ' (added)' : ''}',
           date: DateTime.now(),
         );
+        // So taking the bill back can take this row with it.
+        await billRef.set({'txnId': rowId}, SetOptions(merge: true));
       } catch (_) {
         // The bill is raised and the customer owes it. The ledger entry is
         // the farm's copy, and a payment finds its way on to the books
@@ -385,5 +387,87 @@ class BillRepo {
       // money, which is the part the farm cannot afford to lose.
       return const [];
     }
+  }
+
+  /// Taking a bill back, with everything it did.
+  ///
+  /// The farm raised one to see what it looked like and found it could not
+  /// be undone. Raising a bill does four things at once: it writes the
+  /// bill, stamps every day it covers so none can be billed twice, puts
+  /// the money onto the customer's khaata, and writes a sale onto the
+  /// farm's own ledger. Three of those are invisible from the bills page,
+  /// and a bill left standing with its days stamped is milk that can never
+  /// be billed again.
+  ///
+  /// So all four come back together.
+  ///
+  /// Not once money has been taken against it. That payment settled rows
+  /// on the ledger and moved somebody's cash; undoing the bill underneath
+  /// it would leave the money pointing at nothing. Take the payment off
+  /// first, which is its own deliberate act.
+  static Future<void> undo(Actor actor, Bill bill) async {
+    if (bill.paid > 0) {
+      throw StateError(
+        'Money has already been taken against this bill. Take the payment '
+        'off first, then undo the bill.',
+      );
+    }
+
+    // The days it covered, free to be billed again.
+    var freed = 0;
+    try {
+      final days = await Db.deliveries
+          .where('billId', isEqualTo: bill.id)
+          .get();
+      final batch = Db.fs.batch();
+      for (final doc in days.docs) {
+        batch.update(doc.reference, {
+          'billed': false,
+          'billId': FieldValue.delete(),
+        });
+        freed++;
+      }
+      if (freed > 0) await batch.commit();
+    } catch (_) {
+      // Worst case a day stays stamped; it shows as billed and the master
+      // can free it by undoing again once the signal is back.
+    }
+
+    // What the bill put onto his khaata comes off it.
+    if (bill.thisMonth > 0) {
+      try {
+        await Db.udhaarAccounts.doc(bill.customerId).update({
+          'balance': FieldValue.increment(-bill.thisMonth),
+        });
+      } catch (_) {
+        // No khaata account to move — nothing to take back off it.
+      }
+    }
+
+    // And the sale it wrote onto the farm's own books.
+    final rowId = bill.txnId;
+    if (rowId != null && rowId.isNotEmpty) {
+      try {
+        final snap = await Db.transactions.doc(rowId).get();
+        if (snap.exists) {
+          final row = Txn.fromDoc(snap);
+          if (!row.isDeleted) await TxnRepo.softDelete(actor, row);
+        }
+      } catch (_) {
+        // The row stays and can be taken off from the ledger by hand.
+      }
+    }
+
+    await Db.bills.doc(bill.id).delete();
+
+    await Log.write(
+      actor,
+      LogKind.udhaar,
+      'undid ${bill.customerName}\'s ${monthShort(bill.monthId)} bill — '
+      '${rs(bill.thisMonth)}, $freed day${freed == 1 ? '' : 's'} free to be '
+      'billed again',
+      refType: 'bill',
+      refId: bill.id,
+    );
   }
 }

@@ -18,6 +18,7 @@ class Bill {
     required this.previousBalance,
     required this.paid,
     required this.createdAt,
+    this.txnId,
     this.settledAt,
   });
 
@@ -40,6 +41,14 @@ class Bill {
 
   final DateTime createdAt;
   final DateTime? settledAt;
+
+  /// The sale this bill wrote onto the farm's own ledger.
+  ///
+  /// Kept so taking the bill back can take that row with it. A bill
+  /// raised before this was written carries none, and undoing one of
+  /// those leaves the sale to be taken off by hand — which the page
+  /// says rather than pretending otherwise.
+  final String? txnId;
 
   num get total => thisMonth + previousBalance;
   num get balance => total - paid;
@@ -69,6 +78,7 @@ class Bill {
       paid: n(m['paid']),
       createdAt: dtOr(m['createdAt']),
       settledAt: dt(m['settledAt']),
+      txnId: m['txnId'] == null ? null : s(m['txnId']),
     );
   }
 }

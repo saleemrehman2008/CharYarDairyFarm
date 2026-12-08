@@ -149,6 +149,31 @@ class _BillCard extends StatefulWidget {
 class _BillCardState extends State<_BillCard> {
   bool _busy = false;
 
+  /// Taking the bill back, with the four things raising it did.
+  Future<void> _undo() async {
+    final b = widget.bill;
+    final ok = await confirm(
+      context,
+      title: 'Undo ${b.customerName}\'s bill?',
+      body:
+          '${rs(b.total)} comes off his khaata, the sale comes off the '
+          'farm\'s books, and the days it covered go back to waiting — '
+          'free to be settled and billed again.',
+      confirmLabel: 'Undo the bill',
+    );
+    if (!ok || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await BillRepo.undo(context.read<Session>().actor, b);
+      if (mounted) toast(context, '${b.customerName}\'s bill undone');
+    } catch (e) {
+      if (mounted) toast(context, 'Could not undo it. $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _takePayment() async {
     final bill = widget.bill;
     final amount = await _askAmount(bill);
@@ -287,6 +312,26 @@ class _BillCardState extends State<_BillCard> {
                 label: 'Take payment',
                 icon: Icons.payments_outlined,
                 onPressed: _busy ? null : _takePayment,
+              ),
+            ],
+
+            // Taking the bill back, with everything it did — the days it
+            // stamped, the money it put on the khaata, and the sale it
+            // wrote onto the farm's books. The master's, because it is a
+            // debt coming off a customer's account.
+            //
+            // Gone once money has been taken against it: that payment
+            // settled rows and moved somebody's cash, and undoing the bill
+            // underneath it would leave the money pointing at nothing.
+            if (b.paid <= 0 &&
+                context.watch<Session>().role == Role.master) ...[
+              const SizedBox(height: 8),
+              GhostButton(
+                label: 'Undo this bill',
+                icon: Icons.undo,
+                danger: true,
+                compact: true,
+                onPressed: _busy ? null : _undo,
               ),
             ],
           ],
