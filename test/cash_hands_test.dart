@@ -73,8 +73,14 @@ MoneySummary _money(List<Txn> ledger) {
 void main() {
   group('a thousand rupees nobody is going to pay', () {
     /// Sold on credit, nearly all of it collected, and the rest given up on.
-    List<Txn> ledger({bool givenUp = true}) => [
-      _txn(
+    ///
+    /// The two rows below point at this sale by its own id rather than at a
+    /// written-down 't0'. The ids run on across the file, so the hard-coded
+    /// one only ever matched the first time this was built — and a
+    /// settlement pointing at nothing is a different ledger from the one
+    /// this is meant to be testing.
+    List<Txn> ledger({bool givenUp = true}) {
+      final sale = _txn(
         type: TxnType.sale,
         category: milkCategory,
         amount: 38000,
@@ -82,24 +88,27 @@ void main() {
         paidSoFar: givenUp ? 38000 : 37000,
         paidOnCreate: false,
         day: 1,
-      ),
-      _txn(
-        type: TxnType.receipt,
-        category: khaataReceiptCategory,
-        amount: 37000,
-        handledBy: 'Jalbani',
-        settles: 't0',
-        day: 20,
-      ),
-      if (givenUp)
+      );
+      return [
+        sale,
         _txn(
-          type: TxnType.expense,
-          category: badDebtCategory,
-          amount: 1000,
-          settles: 't0',
-          day: 25,
+          type: TxnType.receipt,
+          category: khaataReceiptCategory,
+          amount: 37000,
+          handledBy: 'Jalbani',
+          settles: sale.id,
+          day: 20,
         ),
-    ];
+        if (givenUp)
+          _txn(
+            type: TxnType.expense,
+            category: badDebtCategory,
+            amount: 1000,
+            settles: sale.id,
+            day: 25,
+          ),
+      ];
+    }
 
     test('before it is given up on, the shop owes it for ever', () {
       final before = ledger(givenUp: false);

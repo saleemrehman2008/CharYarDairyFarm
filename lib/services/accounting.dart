@@ -240,6 +240,42 @@ bool movedCashIn(Txn t) =>
 bool movedCashOut(Txn t) =>
     !t.type.isIncoming && t.paidOnCreate && !t.movedNoCash;
 
+/// How many rupees of this row have actually passed through somebody's
+/// hands, which is not the same question as whether it is settled.
+///
+/// An entry paid as it was written moved all of itself. One booked on
+/// credit and part-paid afterwards moved what has been paid so far — and
+/// that is the case the cash card used to miss entirely, because the flag
+/// it read is only true when the whole of a row moved at once.
+///
+/// [alreadyOnARow] is what settlement rows against this entry already
+/// carry. Money settled through "Mark paid" lands on a payment or receipt
+/// row of its own, and that row is counted here in its own right; adding
+/// the parent's figure on top would count the same rupees twice.
+num cashMovedOn(Txn t, {num alreadyOnARow = 0}) {
+  if (t.isDeleted || t.movedNoCash) return 0;
+  if (t.paidOnCreate) return t.amount;
+  final own = t.paidSoFar - alreadyOnARow;
+  return own > 0 ? own : 0;
+}
+
+/// What has been settled against each entry by a row of its own.
+///
+/// The advance and the loan coming back off a wage point at that wage so
+/// they can be found again — they do not settle it, and counting them
+/// here would hide a wage that really was part-paid.
+Map<String, num> settledByRows(List<Txn> ledger) {
+  final out = <String, num>{};
+  for (final t in ledger) {
+    if (t.isDeleted) continue;
+    final points = t.settlesTxnId;
+    if (points == null || points.isEmpty) continue;
+    if (t.isWageAdvanceBack || t.isStaffLoanBack) continue;
+    out[points] = (out[points] ?? 0) + t.amount;
+  }
+  return out;
+}
+
 /// What one pair of hands has taken in, handed out, and is left holding.
 class HandsOn {
   const HandsOn({
@@ -380,13 +416,18 @@ List<HandsOn> cashInHands(
     split.putIfAbsent(id, () => []).add(c);
   }
 
+  // What each entry has already had settled on a row of its own, so the
+  // same rupees are never counted twice. See [cashMovedOn].
+  final onRows = settledByRows(ledger);
+
   for (final t in ledger) {
     if (t.isDeleted) continue;
-    if (movedCashIn(t)) {
-      note(t.handledBy, t.amount, incoming: true);
+    final moved = cashMovedOn(t, alreadyOnARow: onRows[t.id] ?? 0);
+    if (moved <= 0) continue;
+    if (t.type.isIncoming) {
+      note(t.handledBy, moved, incoming: true);
       continue;
     }
-    if (!movedCashOut(t)) continue;
 
     // An entry carries one name as the payer, and three men can have paid
     // for it. Where the farm has written down who found the money, that is
@@ -408,7 +449,9 @@ List<HandsOn> cashInHands(
     // Without a split nothing changes: the whole of it goes out through
     // the hands the entry names, which is an ordinary payment and is what
     // brings a man's holding down when he spends the farm's cash.
-    var left = t.amount;
+    // What went out of somebody's hands is what actually moved, which on a
+    // part-paid entry is less than what the entry is for.
+    var left = moved;
     final shared = split[t.id] ?? const <Contribution>[];
     for (final c in shared) {
       note(whoseLine(c, nameOf), c.amount, incoming: false);
