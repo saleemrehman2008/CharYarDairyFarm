@@ -1933,4 +1933,6 @@ const Map<String, String> urduScript = {
       'ایپ کہتی ہے %s · اینٹریز بناتی ہیں %s',
   'out by %s': '%s کا فرق',
   'The shares, added up': 'حصے، جمع کر کے',
+  'Given up on': 'چھوڑ دیا',
+  'never coming back': 'کبھی واپس نہیں آنا',
 };

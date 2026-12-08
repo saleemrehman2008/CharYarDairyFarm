@@ -826,6 +826,25 @@ class _SinceDayOne extends StatelessWidget {
             ),
           ],
         ),
+
+        // What will never come back, on a line of its own.
+        //
+        // A sale the customer is never going to pay for, an animal off the
+        // books, an advance a man walked away owing. Spread through the
+        // running total it is a cost nobody looks at twice — and this is
+        // the one worth looking at, because it is the price of who the
+        // farm trusts. Shown only once there is some: a tile reading
+        // nothing teaches nobody anything.
+        if (store.lostForGood > 0) ...[
+          const SizedBox(height: T.gap),
+          StatTile(
+            label: l.t('Given up on'),
+            value: rs(store.lostForGood),
+            tone: T.alert,
+            note: l.t('never coming back'),
+          ),
+        ],
+
         const SizedBox(height: T.gap),
         // Put where every co-founder can reach it, not only the master.
         BalanceCheck(money: money),

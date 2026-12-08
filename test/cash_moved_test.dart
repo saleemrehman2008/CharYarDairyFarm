@@ -178,6 +178,8 @@ void main() {
     });
   });
 
+  _givenUp();
+
   group('what a row has actually moved', () {
     test('is the whole of it when it was paid as it was written', () {
       expect(cashMovedOn(_row(type: TxnType.purchase, amount: 5000)), 5000);
@@ -248,6 +250,65 @@ void main() {
         ),
       ];
       expect(settledByRows(rows)['w1'], isNull);
+    });
+  });
+}
+
+// ---------------------------------------------------------------------------
+// What will never come back.
+//
+// The farm asked for it on a line of its own: "jo gaya kabhi wapas ni
+// ahega". Three shapes and they are one thing — a sale the customer is
+// never going to pay for, an animal off the books, an advance a man walked
+// away owing. None of them moves a rupee on the day it is written, so each
+// one hides inside the running total where nobody ever looks at it twice.
+void _givenUp() {
+  group('money the farm has given up on', () {
+    Txn up(String category, num amount, {bool deleted = false}) => _row(
+      type: TxnType.expense,
+      category: category,
+      amount: amount,
+      hands: '',
+      deleted: deleted,
+    );
+
+    test('a sale nobody is going to pay for', () {
+      expect(givenUpOn([up(badDebtCategory, 1000)]), 1000);
+    });
+
+    test('an animal taken off the books', () {
+      expect(givenUpOn([up(writeOffCategory, 240000)]), 240000);
+    });
+
+    test('and an advance a man walked away owing', () {
+      expect(givenUpOn([up(advanceGivenUpCategory, 16000)]), 16000);
+    });
+
+    test('all three together, which is what the line shows', () {
+      final ledger = [
+        up(badDebtCategory, 1000),
+        up(writeOffCategory, 240000),
+        up(advanceGivenUpCategory, 16000),
+      ];
+      expect(givenUpOn(ledger), 257000);
+    });
+
+    test('and none of it moves a rupee of anybody cash', () {
+      // The money went, or never came, long before the line was written.
+      final ledger = [up(badDebtCategory, 1000)];
+      expect(_holding(ledger, who: ''), 0);
+    });
+
+    test('an ordinary cost is not in it', () {
+      expect(givenUpOn([_row(type: TxnType.expense, amount: 40000)]), 0);
+    });
+
+    test('and a line taken off the books is in none of it', () {
+      expect(givenUpOn([up(badDebtCategory, 1000, deleted: true)]), 0);
+    });
+
+    test('nothing given up on is nothing, not a blank', () {
+      expect(givenUpOn(const []), 0);
     });
   });
 }

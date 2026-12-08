@@ -542,6 +542,9 @@ class FarmStore extends ChangeNotifier implements RoundData {
   /// Every line of co-founders' money going in, newest first.
   List<Contribution> get contributions => _contributions;
 
+  /// Money the farm has written off and will never see. See [givenUpOn].
+  num get lostForGood => givenUpOn(_ledger);
+
   /// One person's lines.
   List<Contribution> contributionsOf(String partnerId) =>
       _contributions.where((c) => c.partnerId == partnerId).toList();
@@ -1388,6 +1391,12 @@ class FarmStore extends ChangeNotifier implements RoundData {
         ('Other money in since day one', lifetimeOtherIncome),
         ('Spent since day one', lifetimeRunningCosts),
         ('Made since day one', lifetimeProfit),
+        // What will never come back: a sale given up on, an animal off
+        // the books, an advance a man walked away owing. The farm asked
+        // for it on its own line — a cost spread through the running
+        // total is a cost nobody looks at twice, and this is the one
+        // worth looking at.
+        ('Given up on — never coming back', lostForGood),
         ('This period — sales', books.sales),
         ('This period — running costs', books.costs),
         ('This period — profit', books.profit),

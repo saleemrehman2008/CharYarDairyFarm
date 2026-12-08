@@ -2285,3 +2285,19 @@ List<Stretch> tenDayStretches(List<Txn> rows) {
   out.sort((a, b) => b.from.compareTo(a.from));
   return out;
 }
+
+/// What the farm has given up on, all time — money it will never see.
+///
+/// Three shapes and they are one thing: a sale the customer is never going
+/// to pay for, an animal taken off the books, an advance a man walked away
+/// owing. No cash moves on the day any of them is written — the money went,
+/// or never came, long before — so they sit outside every cash figure and
+/// nowhere in the ones that say what the farm is owed.
+///
+/// Which is exactly why the farm asked for it on its own line: "jo gaya
+/// kabhi wapas ni ahega". A cost that is spread through the running total
+/// is a cost nobody ever looks at twice, and this is the one worth looking
+/// at — it is the price of who the farm trusts.
+num givenUpOn(List<Txn> ledger) => ledger
+    .where((t) => !t.isDeleted && t.movedNoCash)
+    .fold<num>(0, (a, t) => a + t.amount);

@@ -514,6 +514,8 @@ class SheetBooks {
         'Rate',
         'Amount',
         'Paid',
+        'Paid so far',
+        'Still owed',
         'How',
         'Handled by',
         'Entered by',
@@ -533,6 +535,12 @@ class SheetBooks {
           _n(t.rate),
           _n(t.amount),
           t.paid ? 'Yes' : 'No',
+          // How much of it has actually gone, and what is left on it.
+          // "Yes or no" cannot say that sixteen lakh of a twenty-six
+          // lakh purchase has been paid, and most of the farm's big
+          // money is that shape.
+          _n(t.paidSoFar),
+          _n(t.outstanding),
           t.paid ? t.payVia.label : '',
           t.handledBy,
           t.createdByName,

@@ -1798,4 +1798,6 @@ const Map<String, String> romanUrdu = {
       'App kehti hai %s · entries banati hain %s',
   'out by %s': '%s ka farq',
   'The shares, added up': 'Hissey, jama kar k',
+  'Given up on': 'Chhor diya',
+  'never coming back': 'kabhi wapas nahi aana',
 };
