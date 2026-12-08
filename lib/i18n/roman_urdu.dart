@@ -1780,4 +1780,13 @@ const Map<String, String> romanUrdu = {
       'Farm ke paas jo hai aur jo hona chahiye, un mein %s ka farq hai. Aam tor par ya ek entry do bar likhi gayi hai ya ek likhi hi nahi gayi.',
   '%s L on his khaata': '%s L us ke khaate par',
   'Tap to pick a day': 'Din chunne ke liye dabaen',
+  'Milk out on khaata': 'Khaate par gaya hua doodh',
+  'Delivered and not billed yet. Bill it from Settle days.':
+      'Ja chuka hai, bill abhi nahi bana. Settle days se bill bana dein.',
+  'Delivered and not billed yet. The days with no rate agreed are litres only — set the rate in Settle days and the money appears here.':
+      'Ja chuka hai, bill abhi nahi bana. Jin dinon ka rate tay nahi wo sirf litre hain — Settle days mein rate daalein, paisa yahin aa jayega.',
+  'All of it priced': 'Sab ka rate tay hai',
+  '%s still waiting on a rate': '%s abhi rate ke muntazir',
+  'Not in the figures above. Milk becomes money on the books the day it is billed, and not before.':
+      'Uper wale figures mein ye shamil nahi. Doodh kitabon par us din paisa banta hai jis din us ka bill banta hai, us se pehle nahi.',
 };

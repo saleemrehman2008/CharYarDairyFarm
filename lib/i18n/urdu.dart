@@ -1915,4 +1915,13 @@ const Map<String, String> urduScript = {
       'فارم کے پاس جو ہے اور جو ہونا چاہیے، اُن میں %s کا فرق ہے۔ عام طور پر یا ایک اینٹری دو بار لکھی گئی ہے یا ایک لکھی ہی نہیں گئی۔',
   '%s L on his khaata': '%s لیٹر اُس کے کھاتے پر',
   'Tap to pick a day': 'دن چننے کے لیے دبائیں',
+  'Milk out on khaata': 'کھاتے پر گیا ہوا دودھ',
+  'Delivered and not billed yet. Bill it from Settle days.':
+      'جا چکا ہے، بل ابھی نہیں بنا۔ دنوں کے حساب سے بل بنا دیں۔',
+  'Delivered and not billed yet. The days with no rate agreed are litres only — set the rate in Settle days and the money appears here.':
+      'جا چکا ہے، بل ابھی نہیں بنا۔ جن دنوں کا ریٹ طے نہیں وہ صرف لیٹر ہیں — دنوں کے حساب میں ریٹ ڈالیں، پیسہ یہیں آ جائے گا۔',
+  'All of it priced': 'سب کا ریٹ طے ہے',
+  '%s still waiting on a rate': '%s ابھی ریٹ کے منتظر',
+  'Not in the figures above. Milk becomes money on the books the day it is billed, and not before.':
+      'اوپر والے فِگرز میں یہ شامل نہیں۔ دودھ کتابوں پر اُس دن پیسہ بنتا ہے جس دن اُس کا بل بنتا ہے، اُس سے پہلے نہیں۔',
 };

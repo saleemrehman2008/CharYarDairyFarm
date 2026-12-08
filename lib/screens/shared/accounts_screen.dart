@@ -22,6 +22,7 @@ import '../../widgets/category_field.dart';
 import '../../widgets/entry_actions.dart';
 import '../../widgets/party_field.dart';
 import '../../widgets/photo.dart';
+import '../../widgets/khaata_pending.dart';
 import '../../widgets/pick_sheet.dart';
 import '../../widgets/ui.dart';
 import 'new_entry_screen.dart';
@@ -244,6 +245,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
         return PageBody(
           children: [
+            // Milk that has gone out on khaata and is on nobody's bill.
+            //
+            // Above the ledger and not in it: milk with no price agreed is
+            // litres, not money, and a row of it in the ledger would move
+            // every total on the page the day somebody typed a rate. The
+            // four of them can still see what is out there — which is what
+            // the farm asked for — and the money appears beside the litres
+            // the moment a rate is settled.
+            if (_party == null && _filter == AccountsFilter.all) ...[
+              KhaataPending(days: store.unbilledDeliveries),
+              const SizedBox(height: T.gap),
+            ],
+
             // Narrowed to one person, the figure on the left is only half the
             // answer: it says what this tab is about, not where the account
             // stands. So the balance goes beside it, worked out the same way
