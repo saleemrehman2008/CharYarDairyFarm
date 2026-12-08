@@ -352,3 +352,132 @@ String _says(Txn t) {
   if (what.isEmpty) return who;
   return '$who · $what';
 }
+
+// ---------------------------------------------------------------------------
+// The figures, worked out twice.
+//
+// The checks above read one entry at a time: this one cannot be true while
+// that one is. They would not have caught the thing that actually cost the
+// farm a day — the cash card saying one number while the balance check said
+// another, both built from the same ledger.
+//
+// So these take every headline figure the app shows and work it out again
+// from the entries, the long way, and say so when the two do not meet. It
+// is the audit the farm did by hand against its own Excel, done by the app
+// every time somebody opens the page.
+
+/// What a figure came to, worked out two ways.
+class Crossed {
+  const Crossed({required this.what, required this.said, required this.found});
+
+  /// Which figure this is, in the app's own words.
+  final String what;
+
+  /// What the app shows.
+  final num said;
+
+  /// What the entries come to when they are added up again.
+  final num found;
+
+  num get off => said - found;
+
+  /// A rupee of rounding is not a disagreement.
+  bool get agrees => off.abs() < 1;
+}
+
+/// Every headline figure, worked out again from the entries.
+///
+/// Handed what the app says so the two can be put side by side. A figure
+/// the caller cannot supply is left out rather than guessed at — this
+/// page's whole worth is that everything on it is checkable.
+List<Crossed> crossCheck(
+  List<Txn> ledger, {
+  MoneySummary? money,
+  List<Contribution> contributions = const [],
+  List<HandsOn> hands = const [],
+}) {
+  final live = ledger.where((t) => !t.isDeleted).toList();
+  final counted = live.where(countedInReport).toList();
+  final out = <Crossed>[];
+
+  if (money != null) {
+    final sales = counted
+        .where((t) => t.type == TxnType.sale)
+        .fold<num>(0, (a, t) => a + t.amount);
+    out.add(
+      Crossed(what: 'Sold since day one', said: money.sales, found: sales),
+    );
+
+    final assets = live
+        .where((t) => t.isCapitalAsset)
+        .fold<num>(0, (a, t) => a + t.amount);
+    out.add(
+      Crossed(
+        what: 'Cattle & equipment owned',
+        said: money.assets,
+        found: assets,
+      ),
+    );
+
+    // Everything that went out, less what the farm still has and less what
+    // it has only lent. The report's own rule, applied again here.
+    final gross = counted
+        .where((t) => !t.type.isIncoming)
+        .fold<num>(0, (a, t) => a + t.amount);
+    final advances = counted
+        .where((t) => t.isWageAdvance)
+        .fold<num>(0, (a, t) => a + t.amount);
+    out.add(
+      Crossed(
+        what: 'Spent since day one',
+        said: money.runningCosts,
+        found: gross - assets - advances,
+      ),
+    );
+
+    final owedToUs = live
+        .where((t) => t.isReceivable)
+        .fold<num>(0, (a, t) => a + t.outstanding);
+    out.add(
+      Crossed(what: 'To receive', said: money.receivable, found: owedToUs),
+    );
+
+    final owedByUs = live
+        .where((t) => t.isPayable)
+        .fold<num>(0, (a, t) => a + t.outstanding);
+    out.add(Crossed(what: 'To pay', said: money.payable, found: owedByUs));
+
+    if (contributions.isNotEmpty) {
+      final putIn = contributions
+          .where((c) => !c.isDeleted && c.kind == ContributionKind.investment)
+          .fold<num>(0, (a, c) => a + c.amount);
+      out.add(
+        Crossed(
+          what: 'Capital the co-founders put in',
+          said: money.capital,
+          found: putIn,
+        ),
+      );
+    }
+
+    if (hands.isNotEmpty) {
+      // What every pair of hands is holding, added up, is the farm's cash.
+      // These are the two figures that parted company and nobody noticed.
+      final held = hands.fold<num>(0, (a, h) => a + h.holding);
+      out.add(Crossed(what: 'Cash in hand', said: money.cash, found: held));
+    }
+  }
+
+  return out;
+}
+
+/// Whether the share ratios still add up to the whole.
+///
+/// Four people are paid out of these. A set that comes to 99% quietly
+/// leaves a slice of every month unclaimed, and one that comes to 101%
+/// pays out money the farm did not make.
+Crossed? sharesAddUp(Map<String, double> ratios) {
+  if (ratios.isEmpty) return null;
+  final total = ratios.values.fold<double>(0, (a, r) => a + r);
+  return Crossed(what: 'The shares, added up', said: 100, found: (total * 100));
+}

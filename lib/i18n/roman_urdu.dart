@@ -1789,4 +1789,13 @@ const Map<String, String> romanUrdu = {
   '%s still waiting on a rate': '%s abhi rate ke muntazir',
   'Not in the figures above. Milk becomes money on the books the day it is billed, and not before.':
       'Uper wale figures mein ye shamil nahi. Doodh kitabon par us din paisa banta hai jis din us ka bill banta hai, us se pehle nahi.',
+  'Every figure, worked out twice': 'Har figure, do bar jorr kar',
+  'Each one adds up to the same thing from the entries as it does on the page it is shown on.':
+      'Har ek entries se jorr kar wohi banta hai jo us safhe par likha hai jahan wo dikhta hai.',
+  'These do not. The app shows one figure and the entries come to another — one of the two is wrong, and the entries are usually the honest half.':
+      'Ye nahi miltay. App ek figure dikhati hai aur entries doosra banati hain — in do mein se ek ghalat hai, aur aam tor par entries sachi hoti hain.',
+  'App says %s · the entries come to %s':
+      'App kehti hai %s · entries banati hain %s',
+  'out by %s': '%s ka farq',
+  'The shares, added up': 'Hissey, jama kar k',
 };

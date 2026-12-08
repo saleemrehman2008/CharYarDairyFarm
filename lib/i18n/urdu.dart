@@ -1924,4 +1924,13 @@ const Map<String, String> urduScript = {
   '%s still waiting on a rate': '%s ابھی ریٹ کے منتظر',
   'Not in the figures above. Milk becomes money on the books the day it is billed, and not before.':
       'اوپر والے فِگرز میں یہ شامل نہیں۔ دودھ کتابوں پر اُس دن پیسہ بنتا ہے جس دن اُس کا بل بنتا ہے، اُس سے پہلے نہیں۔',
+  'Every figure, worked out twice': 'ہر فِگر، دو بار جوڑ کر',
+  'Each one adds up to the same thing from the entries as it does on the page it is shown on.':
+      'ہر ایک اینٹریز سے جوڑ کر وہی بنتا ہے جو اُس صفحے پر لکھا ہے جہاں وہ دکھتا ہے۔',
+  'These do not. The app shows one figure and the entries come to another — one of the two is wrong, and the entries are usually the honest half.':
+      'یہ نہیں ملتے۔ ایپ ایک فِگر دکھاتی ہے اور اینٹریز دوسرا بناتی ہیں — اِن دو میں سے ایک غلط ہے، اور عام طور پر اینٹریز سچی ہوتی ہیں۔',
+  'App says %s · the entries come to %s':
+      'ایپ کہتی ہے %s · اینٹریز بناتی ہیں %s',
+  'out by %s': '%s کا فرق',
+  'The shares, added up': 'حصے، جمع کر کے',
 };
