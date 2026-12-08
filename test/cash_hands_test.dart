@@ -179,7 +179,11 @@ void main() {
       category: khaataReceiptCategory,
       amount: 38000,
       handledBy: 'Jalbani',
-      settles: 'x1',
+      // The sale it settles, by its own id. A written-down one only ever
+      // matched the first time this file was built — the ids run on — and
+      // a receipt pointing at nothing is a different ledger from the one
+      // this is meant to be testing.
+      settles: sale.id,
       day: 20,
     );
 

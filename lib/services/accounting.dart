@@ -40,12 +40,11 @@ class Books {
        // Write-offs are deliberately not in here. An animal coming off the
        // books is a cost, but no rupee moves on the day it is written — the
        // money went when she was bought — so the cash must not see it.
-       paidExpenses = monthTxns
-           .where(
-             (t) =>
-                 t.type == TxnType.expense && t.paidOnCreate && !t.movedNoCash,
-           )
-           .fold<num>(0, (a, t) => a + t.amount),
+       // Gathered by hand rather than through [_sum] because of the
+       // write-offs, and counting what actually moved for the same reason
+       // everything else here does — a salary part-paid is cash gone, and
+       // the flag alone says it is not.
+       paidExpenses = _movedOut(monthTxns, TxnType.expense),
        writeOffs = monthTxns
            .where((t) => t.isWriteOff)
            .fold<num>(0, (a, t) => a + t.amount),
@@ -199,13 +198,42 @@ class Books {
   num profitToShare({required bool arIncluded, num carriedReceivable = 0}) =>
       carriedReceivable + (arIncluded ? profit : profit - receivable);
 
+  /// What of one kind of row has actually left somebody's hands.
+  ///
+  /// A write-off is left out on purpose: an animal coming off the books
+  /// is a cost, but no rupee moves on the day it is written — the money
+  /// went when she was bought — so the cash must not see it.
+  static num _movedOut(List<Txn> txns, TxnType type) {
+    final onRows = settledByRows(txns);
+    return txns
+        .where((t) => t.type == type && !t.movedNoCash)
+        .fold<num>(
+          0,
+          (a, t) => a + cashMovedOn(t, alreadyOnARow: onRows[t.id] ?? 0),
+        );
+  }
+
   static num _sum(
     List<Txn> txns,
     TxnType type, {
     bool cashAtEntryOnly = false,
-  }) => txns
-      .where((t) => t.type == type && (!cashAtEntryOnly || t.paidOnCreate))
-      .fold<num>(0, (a, t) => a + t.amount);
+  }) {
+    final rows = txns.where((t) => t.type == type);
+    if (!cashAtEntryOnly) {
+      return rows.fold<num>(0, (a, t) => a + t.amount);
+    }
+    // What has actually passed through somebody's hands, which is not
+    // the same question as whether the row is settled. A purchase
+    // booked on credit and part-paid afterwards moved what has been
+    // paid so far — and that is the case this used to miss entirely,
+    // because the flag it read is only true when the whole of a row
+    // moved at once. See [cashMovedOn].
+    final onRows = settledByRows(txns);
+    return rows.fold<num>(
+      0,
+      (a, t) => a + cashMovedOn(t, alreadyOnARow: onRows[t.id] ?? 0),
+    );
+  }
 
   static Books empty(String monthId) => Books(
     monthId: monthId,
