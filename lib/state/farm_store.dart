@@ -1362,6 +1362,7 @@ class FarmStore extends ChangeNotifier implements RoundData {
     return SheetBooks(
       sheetId: _settings.sheetId,
       lastSyncAt: _settings.lastSyncAt,
+      wasWritten: _settings.sheetTabs,
       txns: ledger.where((t) => !t.isDeleted).toList(),
       periods: _periods,
       partners: _partners,

@@ -158,6 +158,7 @@ class FarmSettings {
     required this.bankQr,
     required this.lastSyncAt,
     required this.syncOk,
+    required this.sheetTabs,
     required this.syncError,
     required this.features,
     this.insists = Insists.all,
@@ -189,6 +190,19 @@ class FarmSettings {
   final DateTime? lastSyncAt;
   final bool syncOk;
 
+  /// A fingerprint of what each of the app's own tabs held when the Sheet was
+  /// last written, so the next write can leave the unchanged ones alone.
+  ///
+  /// Kept here rather than on the phone because every partner's app writes the
+  /// same Sheet: a fingerprint one phone holds in memory says nothing about
+  /// what another phone has since put there. Shared, it is a record of what
+  /// the Sheet itself holds.
+  ///
+  /// Only ever an optimisation. A fingerprint that has drifted from the Sheet —
+  /// because somebody typed into it by hand — is put right by the whole-Sheet
+  /// write that runs when an app opens.
+  final Map<String, String> sheetTabs;
+
   /// What went wrong the last time the Sheet was written, so the master can
   /// see it without plugging the phone into anything.
   final String syncError;
@@ -215,6 +229,7 @@ class FarmSettings {
     bankQr: '',
     lastSyncAt: null,
     syncOk: true,
+    sheetTabs: {},
     syncError: '',
     features: Features.initial,
     insists: Insists.all,
@@ -238,6 +253,7 @@ class FarmSettings {
       bankQr: s(m['bankQr']),
       lastSyncAt: dt(m['lastSyncAt']),
       syncOk: m['syncOk'] == null ? true : b(m['syncOk']),
+      sheetTabs: _texts(m['sheetTabs']),
       syncError: s(m['syncError']),
       features: Features.from(m['features']),
       insists: Insists.read(m['insists']),
@@ -317,6 +333,17 @@ FarmPerson? founderNamed(String said, List<FarmPerson> founders) {
     if (p.answersTo(said)) return p;
   }
   return null;
+}
+
+/// Firestore maps arrive loosely typed too, and a key whose value is not a
+/// string is worth dropping rather than guessing at.
+Map<String, String> _texts(Object? value) {
+  final m = value as Map?;
+  if (m == null) return const {};
+  return {
+    for (final e in m.entries)
+      if (e.value is String) s(e.key): e.value as String,
+  };
 }
 
 /// Firestore arrays arrive loosely typed and sometimes with blanks in them.

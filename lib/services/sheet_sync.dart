@@ -90,7 +90,13 @@ class SheetSync {
   /// Every partner's app mirrors, so that the Sheet keeps up even when the
   /// master's phone is in his pocket. They would otherwise all write the same
   /// rows at the same moment.
-  static const _cooldown = Duration(seconds: 45);
+  ///
+  /// Forty-five seconds once, because a write meant the whole Sheet and two
+  /// phones doing that together was worth avoiding at the cost of the Sheet
+  /// lagging. Now that a write carries only the tabs that changed, a second
+  /// phone arriving on the same books writes nothing at all — so the wait
+  /// buys much less and costs the farm a minute of staring at old figures.
+  static const _cooldown = Duration(seconds: 12);
 
   static Timer? _timer;
   static Timer? _retry;
@@ -157,23 +163,31 @@ class SheetSync {
   /// Used when an app opens: whatever happened while every partner's phone was
   /// shut — a rider's round, a customer's order — is in the books and not in
   /// the Sheet, and the first partner to open the app puts that right.
+  ///
+  /// This one writes every tab rather than only the changed ones, and it is
+  /// the whole reason the fingerprints are safe to trust the rest of the time.
+  /// A fingerprint says what the app last wrote, not what the Sheet holds now:
+  /// type into the Sheet by hand and the two part company. Once per launch the
+  /// Sheet is written out whole, so any such drift lives until somebody opens
+  /// the app and no longer.
   static void catchUp(Future<SheetBooks> Function() read) {
     _timer?.cancel();
     _timer = Timer(
       const Duration(seconds: 2),
-      () => _attempt(read, force: true),
+      () => _attempt(read, force: true, everything: true),
     );
   }
 
   static Future<void> _attempt(
     Future<SheetBooks> Function() read, {
     bool force = false,
+    bool everything = false,
   }) async {
     _retry?.cancel();
     _retry = null;
     try {
       final books = await read();
-      final result = await push(books, force: force);
+      final result = await push(books, force: force, everything: everything);
       // Anything but a write leaves the change in the app and not in the
       // Sheet, so come back to it rather than waiting for the farm to type
       // something else.
@@ -193,7 +207,7 @@ class SheetSync {
       if (result != SyncResult.written) {
         _retry = Timer(
           _waitAfter(result, books),
-          () => _attempt(read, force: force),
+          () => _attempt(read, force: force, everything: everything),
         );
       }
     } catch (e) {
@@ -238,7 +252,11 @@ class SheetSync {
   /// Says which of the four things happened, because the caller has to know
   /// whether to come back to it: a skipped or failed write leaves the Sheet
   /// behind the app, and that is the one state this is meant to prevent.
-  static Future<SyncResult> push(SheetBooks books, {bool force = false}) async {
+  static Future<SyncResult> push(
+    SheetBooks books, {
+    bool force = false,
+    bool everything = false,
+  }) async {
     if (books.sheetId.isEmpty) return SyncResult.notReady;
     if (_writing) return SyncResult.skipped;
 
@@ -262,12 +280,41 @@ class SheetSync {
       }
 
       final tabs = books.tabs;
-      await _ensureTabs(books.sheetId, token, tabs.keys.toList());
-      await _clear(books.sheetId, token, tabs.keys.toList());
-      await _write(books.sheetId, token, tabs);
+      final now = SheetBooks.fingerprintsOf(tabs);
+      final held = books.wasWritten;
+
+      // Only the tabs that actually changed. A khaata receipt moves two of
+      // them; rewriting the animals and the wages as well is most of what
+      // made the Sheet trail the app by a minute on a busy evening.
+      final due = everything
+          ? tabs.keys.toList()
+          : [
+              for (final t in tabs.keys)
+                if (now[t] != held[t]) t,
+            ];
+
+      if (due.isEmpty) {
+        // The Sheet already says what the app says. Not skipped — there is
+        // nothing to come back for, and calling it skipped would set the
+        // retry timer running against a Sheet that is already right.
+        _lastError = null;
+        return SyncResult.written;
+      }
+
+      // The tabs are only looked up when one of them might be missing. Every
+      // tab we hold a fingerprint for was written at least once, so it is
+      // there — and this saves a round trip on the ordinary write.
+      if (everything || due.any((t) => !held.containsKey(t))) {
+        await _ensureTabs(books.sheetId, token, tabs.keys.toList());
+      }
+      await _clear(books.sheetId, token, due);
+      await _write(books.sheetId, token, {for (final t in due) t: tabs[t]!});
 
       _lastError = null;
-      await _record(ok: true);
+      await _record(
+        ok: true,
+        wrote: {...held, for (final t in due) t: now[t]!},
+      );
       return SyncResult.written;
     } on _NotMine catch (e) {
       // Not the farm's failure and not written down as one. The master's
@@ -434,11 +481,15 @@ class SheetSync {
     }
   }
 
-  static Future<void> _record({required bool ok}) async {
+  static Future<void> _record({
+    required bool ok,
+    Map<String, String>? wrote,
+  }) async {
     try {
       await Db.farmSettings.set({
         'lastSyncAt': FieldValue.serverTimestamp(),
         'syncOk': ok,
+        'sheetTabs': ?wrote,
         if (!ok && _lastError != null) 'syncError': _lastError,
         if (ok) 'syncError': FieldValue.delete(),
       }, SetOptions(merge: true));
@@ -458,6 +509,7 @@ class SheetBooks {
   const SheetBooks({
     required this.sheetId,
     required this.lastSyncAt,
+    required this.wasWritten,
     required this.txns,
     required this.periods,
     required this.partners,
@@ -471,6 +523,9 @@ class SheetBooks {
 
   final String sheetId;
   final DateTime? lastSyncAt;
+
+  /// A fingerprint of what each tab held when the Sheet was last written.
+  final Map<String, String> wasWritten;
 
   final List<Txn> txns;
   final List<FarmMonth> periods;
@@ -487,6 +542,35 @@ class SheetBooks {
       '${d.day.toString().padLeft(2, '0')}';
 
   static String _n(num? v) => v == null ? '' : v.toString();
+
+  /// A fingerprint of each tab as it stands now.
+  ///
+  /// FNV-1a rather than [Object.hashCode], which Dart makes no promise about
+  /// across runs or releases. These are written into the farm's settings and
+  /// compared by other phones running other builds, so the same rows have to
+  /// come out as the same fingerprint everywhere, for ever.
+  static Map<String, String> fingerprintsOf(
+    Map<String, List<List<String>>> tabs,
+  ) => {for (final t in tabs.entries) t.key: _print(t.value)};
+
+  static String _print(List<List<String>> rows) {
+    // 64-bit FNV-1a, in two 32-bit halves because Dart's web target has no
+    // 64-bit integers and this has to agree with itself on every phone.
+    var a = 0x811c9dc5;
+    var b = 0x01000193;
+    for (final row in rows) {
+      for (final cell in row) {
+        for (final unit in cell.codeUnits) {
+          a = ((a ^ unit) * 0x01000193) & 0xFFFFFFFF;
+          b = ((b ^ unit) * 0x85ebca6b) & 0xFFFFFFFF;
+        }
+        a = ((a ^ 0x1F) * 0x01000193) & 0xFFFFFFFF;
+      }
+      a = ((a ^ 0x0A) * 0x01000193) & 0xFFFFFFFF;
+      b = ((b ^ rows.length) * 0x85ebca6b) & 0xFFFFFFFF;
+    }
+    return '${a.toRadixString(16)}${b.toRadixString(16)}';
+  }
 
   /// Every tab, every time — even the empty ones.
   ///

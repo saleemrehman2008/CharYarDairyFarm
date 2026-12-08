@@ -375,6 +375,10 @@ class _SheetCardState extends State<_SheetCard> {
       final result = await SheetSync.push(
         await store.sheetBooks(),
         force: true,
+        // The button somebody presses when the Sheet looks wrong. It writes
+        // every tab, so it can put right whatever the fingerprints no longer
+        // describe — which is the one thing the ordinary write cannot do.
+        everything: true,
       );
       if (!mounted) return;
       toast(
