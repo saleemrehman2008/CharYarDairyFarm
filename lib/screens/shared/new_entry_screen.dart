@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../services/accounting.dart';
 import '../../services/employee_repo.dart';
 import '../../services/month_repo.dart';
+import '../../services/partner_farm_repo.dart';
 import '../../services/contribution_repo.dart';
 import '../../services/txn_repo.dart';
 import '../../state/farm_store.dart';
@@ -92,6 +93,13 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   final _total = TextEditingController();
   final _note = TextEditingController();
 
+  /// The other farm's part of this bill, read off the bill rather than
+  /// worked out. The split is different every time — eight man of booh
+  /// against eighteen on one bill, half and half on the rent — so no ratio
+  /// the app could hold would be right twice. Empty means none of it is his.
+  final _otherFarm = TextEditingController();
+  FarmReason _otherFarmFor = FarmReason.feed;
+
   /// Starts empty, and the farm asked for that: nothing in this form is
   /// filled in for somebody, because a figure nobody chose is a figure
   /// nobody checked.
@@ -126,6 +134,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     _rate.dispose();
     _total.dispose();
     _note.dispose();
+    _otherFarm.dispose();
     _handledBy.dispose();
     _wage.dispose();
     _advCut.dispose();
@@ -316,6 +325,23 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// and off what was said at the time when it was written out.
   bool get _isAsset => _capital ?? assetCategories.contains(_category);
 
+  /// What the farm calls the other farm, for the heading on its box.
+  String get _otherFarmName => context.read<Session>().settings.partnerFarmName;
+
+  /// Asked only on money going out, and only while the other farm is
+  /// switched on. Money coming in is the farm's own sale or receipt: his
+  /// milk reaches his account from the sale entry, not from here, so a box
+  /// on this form would be a second place to say the same thing.
+  bool get _otherFarmAsked =>
+      context.read<Session>().features.partnerFarm &&
+      widget.flow == MoneyFlow.outgoing;
+
+  /// His part of this bill, or zero when the box is empty or not a number.
+  num get _otherFarmShare {
+    final typed = num.tryParse(_otherFarm.text.trim()) ?? 0;
+    return typed > 0 ? typed : 0;
+  }
+
   /// True when this entry is milk moving in or out, and so has to say which
   /// milking it came from.
   bool get _shiftNeeded =>
@@ -432,6 +458,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     // A buffalo is milked twice a day. Left unanswered, the litres land in
     // neither half and every figure built on the split is short by them.
     final insists = context.read<FarmStore>().settings.insists;
+
+    // Read before anything is awaited, because after an await this screen
+    // may be gone and the context with it.
+    final otherFarmShare = _otherFarmAsked ? _otherFarmShare : 0;
+    final otherFarmFor = _otherFarmFor;
 
     if (_aboutAWage) {
       final who = _party.text.trim();
@@ -661,6 +692,33 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         } catch (e) {
           if (mounted) {
             toast(context, 'Entry saved, but his money did not go on. $e');
+          }
+        }
+      }
+
+      // His part of the bill, on his account and tied to this entry.
+      //
+      // Written after the entry rather than with it, and in its own try:
+      // the entry is the farm's own record and has to stand whatever
+      // happens next. A line that fails to go on can be put on by hand
+      // from his page; an entry that failed to save is a bill nobody paid.
+      if (otherFarmShare > 0) {
+        try {
+          await PartnerFarmRepo.add(
+            actor,
+            date: _when,
+            side: FarmSide.heOwesUs,
+            reason: otherFarmFor,
+            amount: otherFarmShare,
+            note: _category,
+            txnId: id,
+          );
+        } catch (e) {
+          if (mounted) {
+            toast(
+              context,
+              'Entry saved, but his share did not go on his account. $e',
+            );
           }
         }
       }
@@ -1221,6 +1279,48 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             hint: 'Anything worth remembering',
             maxLines: 2,
           ),
+
+          // The other farm's part of this bill, when there is one.
+          //
+          // Typed, never worked out. The farm said the split is read off
+          // each bill and is different every time — eight man of booh
+          // against eighteen on one bill, half and half on the rent — so
+          // no ratio the app could hold would be right twice. The figure
+          // here is the figure on the bill, and the app keeps no opinion
+          // of its own to disagree with it.
+          //
+          // The whole amount stays the farm's money out. His share is a
+          // second fact about the same bill, not a smaller first one: the
+          // farm really did pay all of it, and he really does owe his part.
+          if (_otherFarmAsked) ...[
+            const SizedBox(height: T.gap),
+            const Divider(height: 22),
+            Kicker('$_otherFarmName and this bill'),
+            const SizedBox(height: 6),
+            Field(
+              label: 'His share (Rs)',
+              controller: _otherFarm,
+              keyboardType: TextInputType.number,
+              hint: 'leave it empty if none of it is his',
+              onChanged: (_) => setState(() {}),
+            ),
+            if (_otherFarmShare > 0) ...[
+              const SizedBox(height: 5),
+              Text(
+                'Read it off the bill. All ${rs(_amount)} still goes out of '
+                'the farm, and ${rs(_otherFarmShare)} of it goes on '
+                "$_otherFarmName's account as money he owes.",
+                style: T.meta,
+              ),
+              const SizedBox(height: T.pad),
+              Picker<FarmReason>(
+                label: 'What his share is for',
+                value: _otherFarmFor,
+                items: [for (final r in FarmReason.values) (r, r.label)],
+                onChanged: (v) => setState(() => _otherFarmFor = v),
+              ),
+            ],
+          ],
 
           const SizedBox(height: 22),
           PrimaryButton(
