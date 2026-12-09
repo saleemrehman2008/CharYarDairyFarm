@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../models/models.dart';
 import '../../services/bill_repo.dart';
+import '../../services/txn_repo.dart';
+import '../../state/farm_store.dart';
 import '../../state/round_data.dart';
 import '../../state/session.dart';
 import '../../theme/tokens.dart';
@@ -211,6 +213,83 @@ class _BillCardState extends State<_BillCard> {
     }
   }
 
+  /// Ending a year's contract by taking the security off the milk.
+  ///
+  /// The farm asked for both ways — "wo ya to wapas cash ki soorat me krna
+  /// hoga ya fir wo dhood ki mad me deduct hoga". Cash out of the box is
+  /// what the money-out form already did. This is the other way, and it is
+  /// the one the buyer usually takes: he stops paying for the last month's
+  /// milk and keeps his deposit instead.
+  ///
+  /// No cash moves, and it is still two rows. The security goes back, and
+  /// the same figure comes in against the bill. Netted into one row it
+  /// would read as a payment the buyer made, and he made none — and the
+  /// security would still be sitting in the farm's books a year later.
+  Future<void> _takeOffSecurity(num held) async {
+    final bill = widget.bill;
+    final most = held < bill.balance ? held : bill.balance;
+
+    final amount = await askForMoney(
+      context,
+      title: 'Take the security off this bill',
+      note:
+          '${rs(held)} of ${bill.customerName}\'s security is held and '
+          '${rs(bill.balance)} is owing on this bill. No cash moves: his '
+          'security goes back and the same figure comes off what he owes.',
+      starting: most,
+    );
+    if (amount == null || amount <= 0 || !mounted) return;
+    if (amount > most) {
+      toast(context, 'No more than ${rs(most)} can come off this way.');
+      return;
+    }
+
+    final actor = context.read<Session>().actor;
+    final monthId = context.read<FarmStore>().month.id;
+
+    setState(() => _busy = true);
+    try {
+      // The security first. If the payment side then fails, the farm has
+      // given back a security and the bill still stands — which is wrong
+      // but visible, and a person can finish it. The other way round the
+      // bill would be settled against a security the books still hold.
+      await TxnRepo.add(
+        actor: actor,
+        monthId: monthId,
+        type: TxnType.payment,
+        party: bill.customerName,
+        customerId: bill.customerId,
+        category: securityBackCategory,
+        amount: amount,
+        paid: true,
+        note: 'Off the milk of ${monthShort(bill.monthId)} — contract ended',
+        payVia: PayVia.cash,
+        date: DateTime.now(),
+      );
+
+      await BillRepo.takePayment(
+        actor,
+        bill: bill,
+        amount: amount,
+        payVia: PayVia.cash,
+        handledBy: '',
+      );
+
+      if (!mounted) return;
+      final left = bill.balance - amount;
+      toast(
+        context,
+        left > 0
+            ? '${rs(amount)} of security taken off · ${rs(left)} still owing'
+            : '${bill.customerName} settled against his security',
+      );
+    } catch (e) {
+      if (mounted) toast(context, 'Could not record it. $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// Pre-filled with the full balance, because most people pay in full.
   Future<num?> _askAmount(Bill bill) {
     final controller = TextEditingController(text: '${bill.balance.round()}');
@@ -272,6 +351,10 @@ class _BillCardState extends State<_BillCard> {
     // farm was running keeps its two lines even if somebody switches it off
     // afterwards. The paper the buyer was handed does not change.
     final otherName = context.watch<Session>().settings.partnerFarmName;
+
+    // A security of his the farm is holding, which is what makes ending
+    // the contract against this bill possible at all.
+    final held = context.watch<FarmStore>().securityHeldFrom(b.customerName);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: T.gap),
@@ -337,6 +420,19 @@ class _BillCardState extends State<_BillCard> {
                 icon: Icons.payments_outlined,
                 onPressed: _busy ? null : _takePayment,
               ),
+              // Only when there is a security to take it off. A year's
+              // contract ends this way more often than in cash: the buyer
+              // stops paying for the last month and keeps his deposit.
+              if (held > 0) ...[
+                const SizedBox(height: 8),
+                GhostButton(
+                  label: 'Take it off his security',
+                  icon: Icons.lock_open_outlined,
+                  onPressed: _busy ? null : () => _takeOffSecurity(held),
+                ),
+                const SizedBox(height: 4),
+                Text('${rs(held)} held · no cash moves', style: T.meta),
+              ],
             ],
 
             // Taking the bill back, with everything it did — the days it

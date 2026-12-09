@@ -1876,4 +1876,6 @@ const Map<String, String> romanUrdu = {
       'Jo us se lena hai wo le lein, aur farm ka cash utna barh jaega. Us ka wanda is mahine ke kharch mein pehle hi shaamil nahi tha, to ye aamdani mein nahi gina jata.',
   '%s taken from %s': '%s, %s se le liye',
   'Could not settle it. %s': 'Hisab barabar nahi kar saka. %s',
+  'customers\' money, back when a contract ends · and %s more guaranteed for %s, which never came into the box':
+      'customers ka paisa, contract khatam hone par wapas · aur %s ki zimedari %s ke liye, jo cash box mein kabhi aaya hi nahi',
 };

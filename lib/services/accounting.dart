@@ -1544,6 +1544,8 @@ class MoneySummary {
     this.paidOut = 0,
     this.otherIncome = 0,
     this.securitiesHeld = 0,
+    this.guaranteedForOtherFarm = 0,
+    this.otherFarmName = '',
     this.loansOut = 0,
     this.securitiesOut = 0,
     this.profitHeld = 0,
@@ -1556,6 +1558,14 @@ class MoneySummary {
 
   /// Cattle and equipment the farm owns, all time.
   final num assets;
+
+  /// A buyer's security the farm stands behind but never held — see
+  /// [FarmStore.guaranteedForOtherFarm]. Not part of the cash, because
+  /// these rupees never came into the box.
+  final num guaranteedForOtherFarm;
+
+  /// What the four of them call the other farm, for saying so on the line.
+  final String otherFarmName;
 
   /// Feed, salaries, rent and the rest, all time.
   final num runningCosts;

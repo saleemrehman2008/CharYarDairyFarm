@@ -2022,4 +2022,7 @@ const Map<String, String> urduScript = {
       'گنا جاتا۔',
   '%s taken from %s': '%s، %s سے لے لیے',
   'Could not settle it. %s': 'حساب برابر نہیں کر سکا۔ %s',
+  'customers\' money, back when a contract ends · and %s more guaranteed for %s, which never came into the box':
+      'گاہکوں کا پیسہ، معاہدہ ختم ہونے پر واپس · اور %s کی ذمہ داری %s کے لیے، '
+      'جو نقد میں کبھی آیا ہی نہیں',
 };

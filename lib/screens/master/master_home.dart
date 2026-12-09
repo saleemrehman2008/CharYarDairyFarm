@@ -663,10 +663,22 @@ class _MoneyCard extends StatelessWidget {
             _MoneyLine(
               label: l.t('Security held'),
               value: -money.securitiesHeld,
-              note: l.t(
-                'money that belongs to customers, and goes back when a '
-                'contract ends',
-              ),
+              note: money.guaranteedForOtherFarm > 0
+                  // The promise is bigger than the box. Said on this line
+                  // rather than as a line of its own, because a figure in
+                  // the column would have to come off the cash — and this
+                  // money never came into it. See
+                  // [FarmStore.guaranteedForOtherFarm].
+                  ? l.t3(
+                      'customers\' money, back when a contract ends · and %s '
+                      'more guaranteed for %s, which never came into the box',
+                      rs(money.guaranteedForOtherFarm),
+                      money.otherFarmName,
+                    )
+                  : l.t(
+                      'money that belongs to customers, and goes back when a '
+                      'contract ends',
+                    ),
               tone: T.moneyDue,
             ),
           const SizedBox(height: 12),

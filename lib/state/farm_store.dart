@@ -11,6 +11,7 @@ import '../services/bill_repo.dart';
 import '../services/db.dart';
 import '../services/log_service.dart';
 import '../services/month_repo.dart';
+import '../services/partner_farm_repo.dart';
 import '../services/categories.dart';
 import '../services/sheet_sync.dart';
 import 'round_data.dart';
@@ -94,6 +95,14 @@ class FarmStore extends ChangeNotifier implements RoundData {
       }),
       Db.watchLoanTxns().listen((v) {
         _loanTxns = v;
+        notifyListeners();
+      }),
+      // The other farm's account. Watched whether the feature is on or
+      // off, because off it is an empty list and costs nothing — and a
+      // figure that appears only after a restart is worse than one that
+      // was always there.
+      PartnerFarmRepo.watch().listen((v) {
+        _farmEntries = v;
         notifyListeners();
       }),
       Db.watchLoans().listen((v) {
@@ -260,6 +269,7 @@ class FarmStore extends ChangeNotifier implements RoundData {
   List<Txn> _assetTxns = const [];
   List<Txn> _shareTxns = const [];
   List<Txn> _advanceTxns = const [];
+  List<FarmEntry> _farmEntries = const [];
   List<Txn> _ledger = const [];
   List<Txn> _loanTxns = const [];
   List<FounderLoan> _loans = const [];
@@ -888,6 +898,33 @@ class FarmStore extends ChangeNotifier implements RoundData {
   /// a contract ends it goes back out again.
   num get securitiesHeld => securitiesHeldIn(_advanceTxns);
 
+  /// A buyer's security the farm has guaranteed but never held.
+  ///
+  /// The farm took two lakh of Hafiz's security itself and got the other
+  /// farm three lakh more — and stood behind all five. The three lakh never
+  /// came into the box, so it is not in [securitiesHeld], which counts cash.
+  /// It is still owed to Hafiz at the end of the year, and before this it
+  /// was nowhere: the app showed a two lakh obligation against a five lakh
+  /// promise.
+  ///
+  /// Read off the other farm's own account rather than stored twice, so the
+  /// figure can be checked against the line somebody typed.
+  num get guaranteedForOtherFarm => _farmEntries
+      .where(
+        (e) =>
+            !e.isDeleted &&
+            e.reason == FarmReason.security &&
+            e.side == FarmSide.heOwesUs,
+      )
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  /// Every rupee of buyers' security the farm stands behind — what it is
+  /// holding, and what it guaranteed for the other farm.
+  num get securitiesGuaranteed => securitiesHeld + guaranteedForOtherFarm;
+
+  /// The other farm's account, as the figures rather than the lines.
+  FarmAccount farmAccount(String name) => FarmAccount(name, _farmEntries);
+
   /// Advances the farm has handed out and not had back — peshgi to a
   /// labourer, a deposit with a supplier. The farm's own money, out of the
   /// box, which is the exact mirror of an advance it is holding.
@@ -1064,6 +1101,8 @@ class FarmStore extends ChangeNotifier implements RoundData {
     withRider: cashWithRiders,
     paidOut: paidToFounders,
     securitiesHeld: securitiesHeld,
+    guaranteedForOtherFarm: guaranteedForOtherFarm,
+    otherFarmName: _settings.partnerFarmName,
     owedToFounders: owedToFounders,
     loansOut: loansOut,
     securitiesOut: securitiesOut,
