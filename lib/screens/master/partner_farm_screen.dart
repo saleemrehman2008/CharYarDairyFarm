@@ -5,6 +5,7 @@ import '../../i18n/words.dart';
 import '../../models/models.dart';
 import '../../services/log_service.dart';
 import '../../services/partner_farm_repo.dart';
+import '../../state/farm_store.dart';
 import '../../state/session.dart';
 import '../../theme/tokens.dart';
 import '../../util/money.dart';
@@ -63,6 +64,15 @@ class PartnerFarmScreen extends StatelessWidget {
             children: [
               _Balance(account: account),
               const SizedBox(height: T.gap),
+
+              // Settling up, which is the only thing on this page that
+              // moves the farm's cash. Every other line is a fact about
+              // what the two farms owe each other; these two are rupees
+              // changing hands, so they write a row in the farm's books
+              // as well as a line here.
+              if (session.canWrite && account.balance != 0)
+                _SettleUp(account: account),
+
               if (account.breakdown.isNotEmpty) ...[
                 _Breakdown(account: account),
                 const SizedBox(height: T.gap),
@@ -140,6 +150,128 @@ class _Balance extends StatelessWidget {
         'Owed to him %s · owed by him %s',
         rs(account.weOwe),
         rs(account.heOwes),
+      ),
+    );
+  }
+}
+
+/// Settling up: the rupees actually changing hands.
+///
+/// Everything else on this page is a record of what the two farms owe each
+/// other. This is the one thing that moves the farm's cash, so it writes a
+/// row in the farm's own books beside the line on his account — and until
+/// it existed the account could only ever grow, because the money going to
+/// him was nowhere in the books at all.
+///
+/// Not a cost and not income either way. His milk came out of the month's
+/// sales and his feed out of its costs on the day each happened, so this is
+/// cash moving and no more than that — see [otherFarmOutCategory].
+class _SettleUp extends StatefulWidget {
+  const _SettleUp({required this.account});
+
+  final FarmAccount account;
+
+  @override
+  State<_SettleUp> createState() => _SettleUpState();
+}
+
+class _SettleUpState extends State<_SettleUp> {
+  bool _busy = false;
+
+  /// What the whole balance is, as a figure to offer.
+  num get _due => widget.account.balance.abs();
+
+  /// True when the farm is the one holding his money.
+  bool get _weOwe => widget.account.balance > 0;
+
+  Future<void> _settle() async {
+    final l = L.read(context);
+    final name = widget.account.name;
+
+    // Read before the box opens, because after it closes this page may be
+    // gone and the context with it.
+    final actor = context.read<Session>().actor;
+    final monthId = context.read<FarmStore>().month.id;
+
+    final typed = await askForMoney(
+      context,
+      title: _weOwe
+          ? l.t2('Hand money to %s', name)
+          : l.t2('Take money from %s', name),
+      note: _weOwe
+          ? l.t2(
+              'The whole of it is %s. Hand over less and the rest stays on '
+              'his account.',
+              rs(_due),
+            )
+          : l.t2(
+              'He owes %s. Take less and the rest stays on his account.',
+              rs(_due),
+            ),
+      starting: _due,
+    );
+    if (typed == null || typed <= 0) return;
+
+    setState(() => _busy = true);
+    try {
+      await PartnerFarmRepo.settle(
+        actor,
+        monthId: monthId,
+        name: name,
+        amount: typed,
+        handingOver: _weOwe,
+      );
+      if (!mounted) return;
+      toast(
+        context,
+        _weOwe
+            ? l.t3('%s handed to %s', rs(typed), name)
+            : l.t3('%s taken from %s', rs(typed), name),
+      );
+    } catch (e) {
+      if (mounted) toast(context, l.t2('Could not settle it. %s', e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: T.gap),
+      child: RegCard(
+        stripe: _weOwe ? T.moneyOut : T.moneyIn,
+        wash: _weOwe ? T.moneyOutWash : T.moneyInWash,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _weOwe
+                  ? l.t(
+                      'Hand over what the farm owes him, and the farm\'s '
+                      'cash goes down by it. His milk was already left out '
+                      'of the month\'s sales, so this is not counted as a '
+                      'cost a second time.',
+                    )
+                  : l.t(
+                      'Take back what he owes, and the farm\'s cash goes '
+                      'up by it. His feed was already left out of the '
+                      'month\'s costs, so this is not counted as income.',
+                    ),
+              style: T.body,
+            ),
+            const SizedBox(height: 10),
+            PrimaryButton(
+              label: _weOwe ? l.t('Hand money over') : l.t('Take money back'),
+              icon: _weOwe
+                  ? Icons.arrow_outward
+                  : Icons.arrow_downward_outlined,
+              busy: _busy,
+              onPressed: _busy ? null : _settle,
+            ),
+          ],
+        ),
       ),
     );
   }

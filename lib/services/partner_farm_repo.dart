@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/models.dart';
 import 'db.dart';
 import 'log_service.dart';
+import 'txn_repo.dart';
 
 /// The other farm's running account.
 ///
@@ -53,6 +54,62 @@ class PartnerFarmRepo {
       refId: ref.id,
     );
     return ref.id;
+  }
+
+  /// Settling up: rupees changing hands, written in both places.
+  ///
+  /// Every other line on his account is a record of what the two farms owe
+  /// each other and moves no money. This one moves money, so it writes a row
+  /// in the farm's own books too — otherwise the account could only grow,
+  /// because the cash going to him would be nowhere in the books at all.
+  ///
+  /// The farm's row goes first. If the line on his account then fails, the
+  /// farm's cash is right and his account is behind, which a person can see
+  /// and put straight. The other way round his account would say he had been
+  /// paid out of cash the farm still has — and that is the disagreement these
+  /// books exist to prevent.
+  ///
+  /// Neither a cost nor income. His milk left the month's sales and his feed
+  /// left its costs on the day each happened, so this is cash and nothing
+  /// else — see [otherFarmOutCategory].
+  static Future<void> settle(
+    Actor actor, {
+    required String monthId,
+    required String name,
+    required num amount,
+    required bool handingOver,
+    PayVia payVia = PayVia.cash,
+    String handledBy = '',
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError('Settling up needs an amount.');
+    }
+
+    final txnId = await TxnRepo.add(
+      actor: actor,
+      monthId: monthId,
+      type: handingOver ? TxnType.payment : TxnType.receipt,
+      party: name,
+      category: handingOver ? otherFarmOutCategory : otherFarmInCategory,
+      amount: amount,
+      paid: true,
+      note: handingOver ? 'Settled up with $name' : 'Taken back from $name',
+      payVia: payVia,
+      handledBy: handledBy,
+      date: DateTime.now(),
+    );
+
+    await add(
+      actor,
+      date: DateTime.now(),
+      // Money handed to him is money he has had, which cancels what the
+      // farm owed. Money taken from him is the farm holding his cash
+      // again. Each is the opposite of the debt it settles.
+      side: handingOver ? FarmSide.heOwesUs : FarmSide.weOweHim,
+      reason: handingOver ? FarmReason.handedOver : FarmReason.tookFromHim,
+      amount: amount,
+      txnId: txnId,
+    );
   }
 
   /// Changes a line that is already there.

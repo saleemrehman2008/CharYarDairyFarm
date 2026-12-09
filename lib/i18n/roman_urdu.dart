@@ -1860,4 +1860,20 @@ const Map<String, String> romanUrdu = {
       'Neeche ki entries poori sale hain. Un mein se %s doosre farm ka doodh hai jo upar wale figure mein nahi — farm ne wo wasool kiya hai aur aage dena hai.',
   'The entries below are the whole bill. %s of it is the other farm\'s and is not in the figure above — the farm paid it and he owes it back.':
       'Neeche ki entries poora bill hain. Us mein se %s doosre farm ka hai jo upar wale figure mein nahi — farm ne wo diya hai aur wo us se lena hai.',
+
+  // Doosre farm se hisab barabar karna — cash chalta hai.
+  'Hand money over': 'Paisa de dein',
+  'Take money back': 'Paisa wapas lein',
+  'Hand money to %s': '%s ko paisa dein',
+  'Take money from %s': '%s se paisa lein',
+  'The whole of it is %s. Hand over less and the rest stays on his account.':
+      'Poora %s hai. Kam dein to baqi us ke khaate par rahega.',
+  'He owes %s. Take less and the rest stays on his account.':
+      'Us se %s lena hai. Kam lein to baqi us ke khaate par rahega.',
+  'Hand over what the farm owes him, and the farm\'s cash goes down by it. His milk was already left out of the month\'s sales, so this is not counted as a cost a second time.':
+      'Jo farm ne us ko dena hai wo de dein, aur farm ka cash utna kam ho jaega. Us ka doodh is mahine ki sale mein pehle hi shaamil nahi tha, to ye dobara kharch mein nahi gina jata.',
+  'Take back what he owes, and the farm\'s cash goes up by it. His feed was already left out of the month\'s costs, so this is not counted as income.':
+      'Jo us se lena hai wo le lein, aur farm ka cash utna barh jaega. Us ka wanda is mahine ke kharch mein pehle hi shaamil nahi tha, to ye aamdani mein nahi gina jata.',
+  '%s taken from %s': '%s, %s se le liye',
+  'Could not settle it. %s': 'Hisab barabar nahi kar saka. %s',
 };

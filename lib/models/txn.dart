@@ -495,6 +495,20 @@ const founderRepaidCategory = 'Given back to a co-founder';
 const handoverOutCategory = 'Handed to a co-founder';
 const handoverInCategory = 'Taken from a co-founder';
 
+/// Settling up with the other farm.
+///
+/// Neither a cost nor income, and this is the whole reason these two have
+/// categories of their own. The farm sells his milk and buys his feed, and
+/// both were taken out of the month's own figures the day they happened —
+/// see [Txn.otherAmount]. Handing him what is left is cash leaving and
+/// nothing else; taking back what he owes is cash arriving and nothing
+/// else. Counted as a cost or as income, the same rupee would go through
+/// the farm's profit twice.
+///
+/// The same shape as [founderRepaidCategory], for the same reason.
+const otherFarmOutCategory = 'Handed to the other farm';
+const otherFarmInCategory = 'Taken from the other farm';
+
 /// A security a customer leaves with the farm against a contract.
 ///
 /// Urooj Dairy signs for a year of milk and leaves a deposit first. The
@@ -994,6 +1008,11 @@ class Txn {
   bool get isFounderRepaid =>
       type == TxnType.payment && category == founderRepaidCategory;
 
+  /// Settling up with the other farm, either way. Cash moves and the
+  /// month's own figures do not — see [otherFarmOutCategory].
+  bool get isOtherFarmSettle =>
+      category == otherFarmOutCategory || category == otherFarmInCategory;
+
   bool get isHandoverOut =>
       type == TxnType.payment && category == handoverOutCategory;
 
@@ -1021,7 +1040,11 @@ class Txn {
       !isHandoverOut &&
       // Money of his own going back to him. The cost was booked the day he
       // paid for the feed; this is only the farm settling up with him.
-      !isFounderRepaid;
+      !isFounderRepaid &&
+      // Same again, for the other farm. His milk came out of the sales and
+      // his feed came out of the costs on the day each happened, so paying
+      // him what is left is cash going and no more than that.
+      !isOtherFarmSettle;
 
   /// An advance taken in against a standing order. Cash in, and nothing
   /// else: the farm is holding this money, not earning it.
@@ -1090,7 +1113,10 @@ class Txn {
       !isWageAdvanceBack &&
       !isStaffLoanBack &&
       !isLoanBack &&
-      !isHandoverIn;
+      !isHandoverIn &&
+      // What he owes the farm coming back. The farm's own costs never had
+      // his feed in them, so this is not income either.
+      !isOtherFarmSettle;
 
   /// Money lent to a co-founder. Cash out, and nothing else.
   bool get isLoanOut =>

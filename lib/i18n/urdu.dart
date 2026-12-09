@@ -2002,4 +2002,24 @@ const Map<String, String> urduScript = {
   'The entries below are the whole bill. %s of it is the other farm\'s and is not in the figure above — the farm paid it and he owes it back.':
       'نیچے کی اندراجات پورا بل ہیں۔ اس میں سے %s دوسرے فارم کا ہے جو اوپر '
       'والے ہندسے میں نہیں — فارم نے وہ دیا ہے اور وہ اس سے لینا ہے۔',
+
+  // Settling up with the other farm — cash moves.
+  'Hand money over': 'پیسہ دے دیں',
+  'Take money back': 'پیسہ واپس لیں',
+  'Hand money to %s': '%s کو پیسہ دیں',
+  'Take money from %s': '%s سے پیسہ لیں',
+  'The whole of it is %s. Hand over less and the rest stays on his account.':
+      'پورا %s ہے۔ کم دیں تو باقی اس کے کھاتے پر رہے گا۔',
+  'He owes %s. Take less and the rest stays on his account.':
+      'اس سے %s لینا ہے۔ کم لیں تو باقی اس کے کھاتے پر رہے گا۔',
+  'Hand over what the farm owes him, and the farm\'s cash goes down by it. His milk was already left out of the month\'s sales, so this is not counted as a cost a second time.':
+      'جو فارم نے اس کو دینا ہے وہ دے دیں، اور فارم کا نقد اتنا کم ہو جائے گا۔ '
+      'اس کا دودھ اس مہینے کی فروخت میں پہلے ہی شامل نہیں تھا، تو یہ دوبارہ '
+      'خرچ میں نہیں گنا جاتا۔',
+  'Take back what he owes, and the farm\'s cash goes up by it. His feed was already left out of the month\'s costs, so this is not counted as income.':
+      'جو اس سے لینا ہے وہ لے لیں، اور فارم کا نقد اتنا بڑھ جائے گا۔ اس کا '
+      'وانڈا اس مہینے کے خرچ میں پہلے ہی شامل نہیں تھا، تو یہ آمدنی میں نہیں '
+      'گنا جاتا۔',
+  '%s taken from %s': '%s، %s سے لے لیے',
+  'Could not settle it. %s': 'حساب برابر نہیں کر سکا۔ %s',
 };
