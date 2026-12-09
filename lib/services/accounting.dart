@@ -11,8 +11,45 @@ class Books {
     required List<Txn> unpaidTxns,
     this.withRider = 0,
     this.founderFloat = 0,
-  }) : sales = _sum(monthTxns, TxnType.sale),
-       purchases = _sum(monthTxns, TxnType.purchase),
+  }) : // The farm's own sales, which is what the farm's profit is made of.
+       //
+       // Milk the farm sold for the other farm is money it collected and
+       // owes on, never money it earned, so it is not in here. The rupees
+       // are still in the farm's hand and the cash figures below still
+       // count all of them — see [otherFarmMilk], and [Txn.otherAmount]
+       // for why it is said as a part of the row rather than as a row of
+       // its own.
+       //
+       // Every row written before the other farm existed says nothing
+       // about it, so this is the figure it has always been.
+       sales = monthTxns
+           .where((t) => t.type == TxnType.sale)
+           .fold<num>(0, (a, t) => a + t.ourAmount),
+       // The part of those sales that was the other farm's milk. Kept as
+       // its own figure rather than quietly dropped, because the four of
+       // them have to be able to see where the difference went.
+       otherFarmMilk = monthTxns
+           .where((t) => t.type == TxnType.sale)
+           .fold<num>(0, (a, t) => a + t.otherAmount),
+       // His part of what the farm bought and spent — the feed for his
+       // cattle, his share of the rent on the place they took together.
+       // Off the costs for the same reason his milk is off the sales, and
+       // onto his account as money he owes.
+       otherFarmSpent = monthTxns
+           .where(
+             (t) =>
+                 t.type == TxnType.purchase ||
+                 (t.type == TxnType.expense && !t.isWageAdvance),
+           )
+           .fold<num>(0, (a, t) => a + t.otherAmount),
+       // The farm's own, like [sales]: wanda bought on one bill for two
+       // farms is only the farm's cost as far as its own cattle ate it.
+       // The rest is money the other farm owes back, which is on his
+       // account, and counting it here would have the farm showing a loss
+       // for feed it will be paid for.
+       purchases = monthTxns
+           .where((t) => t.type == TxnType.purchase)
+           .fold<num>(0, (a, t) => a + t.ourAmount),
        // A wage advance is not one of these. It is money lent against a
        // wage still to come, and the cost is that wage, in the month the
        // man worked. Written as an expense until the farm asked for the
@@ -23,7 +60,7 @@ class Books {
        // only whether the month calls it a cost.
        expenses = monthTxns
            .where((t) => t.type == TxnType.expense && !t.isWageAdvance)
-           .fold<num>(0, (a, t) => a + t.amount),
+           .fold<num>(0, (a, t) => a + t.ourAmount),
        assetsBought = monthTxns
            .where((t) => t.isCapitalAsset)
            .fold<num>(0, (a, t) => a + t.amount),
@@ -63,6 +100,25 @@ class Books {
   /// Operating cash carried in from the months already closed. Partner capital
   /// is deliberately not folded in here — it is added fresh from [capital], so
   /// a new investment shows up the moment it is entered.
+  /// The other farm's milk inside this period's sales — taken off [sales],
+  /// and shown beside it so the two figures add up in plain sight.
+  final num otherFarmMilk;
+
+  /// His part of what the farm bought and spent — taken off the costs.
+  final num otherFarmSpent;
+
+  /// Everything the farm billed, its own milk and the other farm's. What
+  /// the buyers owe between them, which is not what the farm earned.
+  num get billed => sales + otherFarmMilk;
+
+  /// Everything the farm paid out, its own and his. What left the farm,
+  /// which is not what the farm's own month cost.
+  num get spent => costs + otherFarmSpent;
+
+  /// Whether the other farm is anywhere in this period's figures, and so
+  /// whether there is a second column worth drawing at all.
+  bool get hasOtherFarm => otherFarmMilk > 0 || otherFarmSpent > 0;
+
   final num openingCash;
 
   /// Money the partners put into the farm from their own pockets. This is what

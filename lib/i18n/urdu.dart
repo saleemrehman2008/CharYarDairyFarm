@@ -1991,4 +1991,15 @@ const Map<String, String> urduScript = {
   'Money taken from him': 'اس سے لیا گیا پیسہ',
   'Something else': 'کوئی اور چیز',
   '%s L ours · %s L his': '%s L اپنا · %s L اس کا',
+
+  // The other farm, kept out of income and costs.
+  'ours · %s billed': 'اپنا · %s بل ہوا',
+  'The other farm is out of both: %s of the milk and %s of what was bought':
+      'دوسرا فارم دونوں سے باہر ہے: دودھ میں سے %s اور خرید میں سے %s',
+  'The entries below are the whole sale. %s of it is the other farm\'s milk and is not in the figure above — the farm collected it and owes it on.':
+      'نیچے کی اندراجات پوری فروخت ہیں۔ ان میں سے %s دوسرے فارم کا دودھ ہے جو '
+      'اوپر والے ہندسے میں نہیں — فارم نے وہ وصول کیا ہے اور آگے دینا ہے۔',
+  'The entries below are the whole bill. %s of it is the other farm\'s and is not in the figure above — the farm paid it and he owes it back.':
+      'نیچے کی اندراجات پورا بل ہیں۔ اس میں سے %s دوسرے فارم کا ہے جو اوپر '
+      'والے ہندسے میں نہیں — فارم نے وہ دیا ہے اور وہ اس سے لینا ہے۔',
 };

@@ -1851,4 +1851,13 @@ const Map<String, String> romanUrdu = {
   'Money taken from him': 'Us se liya gaya paisa',
   'Something else': 'Koi aur cheez',
   '%s L ours · %s L his': '%s L apna · %s L us ka',
+
+  // Doosra farm — aamdani aur kharch se alag.
+  'ours · %s billed': 'apna · %s bill hua',
+  'The other farm is out of both: %s of the milk and %s of what was bought':
+      'Doosra farm dono se bahar hai: doodh mein se %s aur khareed mein se %s',
+  'The entries below are the whole sale. %s of it is the other farm\'s milk and is not in the figure above — the farm collected it and owes it on.':
+      'Neeche ki entries poori sale hain. Un mein se %s doosre farm ka doodh hai jo upar wale figure mein nahi — farm ne wo wasool kiya hai aur aage dena hai.',
+  'The entries below are the whole bill. %s of it is the other farm\'s and is not in the figure above — the farm paid it and he owes it back.':
+      'Neeche ki entries poora bill hain. Us mein se %s doosre farm ka hai jo upar wale figure mein nahi — farm ne wo diya hai aur wo us se lena hai.',
 };

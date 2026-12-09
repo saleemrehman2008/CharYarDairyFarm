@@ -141,6 +141,9 @@ class BillRepo {
           customerId: account.uid,
           category: milkCategory,
           amount: thisMonth,
+          // The other farm's milk inside this bill. The whole bill is what
+          // the buyer owes; this part of it was never the farm's earning.
+          otherAmount: otherAmount,
           paid: false,
           qty: litres,
           unit: 'litre',

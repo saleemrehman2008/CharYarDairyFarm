@@ -695,6 +695,7 @@ class Txn {
     this.unit,
     this.rate,
     required this.amount,
+    this.otherAmount = 0,
     required this.paid,
     num? paidSoFar,
     this.paidAt,
@@ -731,6 +732,29 @@ class Txn {
   final String? unit;
   final num? rate;
   final num amount;
+
+  /// How much of [amount] is the other farm's.
+  ///
+  /// Inside the amount, never on top of it — the same way round as
+  /// [Delivery.otherLitres]. The whole amount is the money that really
+  /// moved: the buyer paid all of it, or the farm paid all of it. This says
+  /// how much of that was never the farm's own.
+  ///
+  /// On a sale it is money the farm is holding for him, not money it
+  /// earned, so it comes off the month's sales. The cash does not change:
+  /// the rupees are in the farm's hand either way, and what the farm owes
+  /// him for them is on his account.
+  ///
+  /// Absent on every row written before any of this, which reads as zero —
+  /// so every past month's figures are the figures they always were.
+  final num otherAmount;
+
+  /// The farm's own part of this row.
+  num get ourAmount {
+    final ours = amount - otherAmount;
+    return ours > 0 ? ours : 0;
+  }
+
   final bool paid;
 
   /// Whether this bought something the farm now owns, when the category is
@@ -1124,6 +1148,7 @@ class Txn {
       unit: m['unit'] == null ? null : s(m['unit']),
       rate: m['rate'] == null ? null : n(m['rate']),
       amount: n(m['amount']),
+      otherAmount: n(m['otherAmount']),
       paid: paid,
       paidSoFar: m['paidSoFar'] == null ? null : n(m['paidSoFar']),
       paidAt: paidAt,

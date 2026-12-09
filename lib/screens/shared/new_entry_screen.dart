@@ -628,6 +628,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         capital: _capital,
         shift: _shiftNeeded ? _shift : null,
         amount: _amount,
+        // His part of this row, whichever way the money went. Off the
+        // month's sales when it came in and off its costs when it went
+        // out, and never off the cash either way: the rupees moved in
+        // full, and what the two farms owe each other is on his account.
+        otherAmount: otherFarmShare,
         paid: _paid ?? !insists.paid,
         qty: num.tryParse(_qty.text.trim()),
         unit: _unit,

@@ -296,6 +296,37 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       ),
                 trailing: Tag(periodLabel(store.month, short: true)),
               ),
+
+            // Why the figure above is short of the rows below it.
+            //
+            // The rows carry what really moved — the whole bill, the whole
+            // sale. The figure above is the farm's own part of them. Both
+            // are right, and a page that showed the two without saying why
+            // they differ is a page that makes somebody doubt the books.
+            if (_otherFarmShows(books)) ...[
+              const SizedBox(height: 10),
+              RegCard(
+                stripe: T.accent600,
+                wash: T.accent600.withValues(alpha: 0.06),
+                child: Text(
+                  _filter == AccountsFilter.sales
+                      ? l.t2(
+                          'The entries below are the whole sale. %s of it is '
+                          'the other farm\'s milk and is not in the figure '
+                          'above — the farm collected it and owes it on.',
+                          rs(books.otherFarmMilk),
+                        )
+                      : l.t2(
+                          'The entries below are the whole bill. %s of it is '
+                          'the other farm\'s and is not in the figure above — '
+                          'the farm paid it and he owes it back.',
+                          rs(books.otherFarmSpent),
+                        ),
+                  style: T.body,
+                ),
+              ),
+            ],
+
             const SizedBox(height: T.pad),
 
             _FilterBar(
@@ -990,6 +1021,21 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   /// The one figure above the list, matching whatever the filter is showing.
+  /// Whether this view's figure has had the other farm taken out of it,
+  /// and so owes the reader a word about why it is short of the rows.
+  ///
+  /// Only the two views where it happens. The money views — received, paid
+  /// out, cash in hand — count every rupee that moved and are short of
+  /// nothing. Narrowed to one name or one kind the heading becomes the sum
+  /// of what is on screen, so there is nothing to explain there either.
+  bool _otherFarmShows(Books books) {
+    if (_party != null || _category != null) return false;
+    if (_filter == AccountsFilter.sales) return books.otherFarmMilk > 0;
+    final costs =
+        _filter == AccountsFilter.expenses || _filter == AccountsFilter.running;
+    return costs && books.otherFarmSpent > 0;
+  }
+
   num _total(Books books, List<Txn> rows) {
     // Narrowed to one name or one kind, the farm's own balances answer
     // nothing — what is on screen does. Only the unnarrowed view shows the

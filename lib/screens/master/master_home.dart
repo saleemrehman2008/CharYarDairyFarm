@@ -94,7 +94,13 @@ class MasterHome extends StatelessWidget {
                 label: l.t('Sales'),
                 value: rs(books.sales),
                 tone: T.moneyIn,
-                note: monthShort(store.month.id),
+                // Whose sales, once two farms' milk goes out together. The
+                // tile shows the farm's own, because that is what the four
+                // of them divide — and says so on its face, rather than
+                // leaving somebody to wonder why it is short of the bills.
+                note: books.otherFarmMilk > 0
+                    ? l.t2('ours · %s billed', rs(books.billed))
+                    : monthShort(store.month.id),
                 onTap: () =>
                     onGo('accounts', accountsFilter: AccountsFilter.sales),
               ),
@@ -419,6 +425,24 @@ class _PeriodCard extends StatelessWidget {
             '${rs(books.costs)}',
             style: T.meta,
           ),
+          // What was taken out before those two figures, said out loud.
+          //
+          // The money really passed through the farm's hands, so leaving it
+          // unmentioned would read as the figures being wrong. Named here,
+          // the sum works: the farm billed more and paid more than this,
+          // and the difference belongs to the other farm.
+          if (books.hasOtherFarm) ...[
+            const SizedBox(height: 4),
+            Text(
+              l.t3(
+                'The other farm is out of both: %s of the milk and %s of '
+                'what was bought',
+                rs(books.otherFarmMilk),
+                rs(books.otherFarmSpent),
+              ),
+              style: T.meta,
+            ),
+          ],
           if (books.assetsBought > 0) ...[
             const SizedBox(height: 2),
             Text(

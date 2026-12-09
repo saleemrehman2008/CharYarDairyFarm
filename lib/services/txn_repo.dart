@@ -127,6 +127,9 @@ class TxnRepo {
     required String category,
     required num amount,
     required bool paid,
+
+    /// How much of [amount] is the other farm's — see [Txn.otherAmount].
+    num otherAmount = 0,
     bool? capital,
     MilkShift? shift,
     num? qty,
@@ -180,6 +183,10 @@ class TxnRepo {
       if (!type.isSettlement && unit != null) 'unit': unit,
       if (!type.isSettlement && rate != null) 'rate': rate,
       'amount': amount,
+      // Only written when there is some, so a farm with no second farm
+      // keeps writing the rows it always wrote.
+      if (otherAmount > 0)
+        'otherAmount': otherAmount > amount ? amount : otherAmount,
       'paid': settled,
       // Nothing has been taken against a credit entry yet; the whole of a
       // settled one moved as it was written.
