@@ -42,6 +42,9 @@ class Db {
   static Col get deliveries => fs.collection('deliveries');
   static Col get bills => fs.collection('bills');
 
+  /// The other farm's running account — see [FarmEntry].
+  static Col get farmEntries => fs.collection('partner_farm');
+
   /// The cattle register and each animal's history.
   static Col get animals => fs.collection('animals');
   static Col get animalEvents => fs.collection('animal_events');

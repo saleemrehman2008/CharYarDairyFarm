@@ -1,0 +1,488 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../i18n/words.dart';
+import '../../models/models.dart';
+import '../../services/log_service.dart';
+import '../../services/partner_farm_repo.dart';
+import '../../state/session.dart';
+import '../../theme/tokens.dart';
+import '../../util/money.dart';
+import '../../widgets/ui.dart';
+
+/// The other farm's account.
+///
+/// Char Yar sells Samad's milk to the same buyers, buys his cattle's feed out
+/// of its own account, and carries half the advance on the place the two of
+/// them took together. Money runs both ways and nothing is settled until
+/// somebody adds it up.
+///
+/// Before this screen that sum lived nowhere. His milk money sat in a column
+/// of a spreadsheet and in no book; the feed Char Yar paid for his cattle
+/// survived as a sentence inside the note of one entry — "Total 42900 paid,
+/// 13200 char yaar, 29700 samad" — which no total anywhere could read. A
+/// figure written where it cannot be added up is one the farm is trusting
+/// somebody to remember.
+class PartnerFarmScreen extends StatelessWidget {
+  const PartnerFarmScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final session = context.watch<Session>();
+    final name = session.settings.partnerFarmName;
+
+    return Scaffold(
+      backgroundColor: T.bg,
+      appBar: AppBar(title: Text(name)),
+      floatingActionButton: session.canWrite
+          ? FloatingActionButton.extended(
+              onPressed: () => _add(context, name),
+              icon: const Icon(Icons.add),
+              label: Text(l.t('Put an entry in')),
+            )
+          : null,
+      body: StreamBuilder<List<FarmEntry>>(
+        stream: PartnerFarmRepo.watch(),
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Padding(
+              padding: const EdgeInsets.all(T.gap),
+              child: EmptyNote(
+                l.t2('Could not read the account. %s', snap.error ?? ''),
+              ),
+            );
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final account = FarmAccount(name, snap.data!);
+          return ListView(
+            padding: const EdgeInsets.all(T.gap),
+            children: [
+              _Balance(account: account),
+              const SizedBox(height: T.gap),
+              if (account.breakdown.isNotEmpty) ...[
+                _Breakdown(account: account),
+                const SizedBox(height: T.gap),
+              ],
+              SectionTitle(l.t('Every line')),
+              if (account.entries.isEmpty)
+                EmptyNote(
+                  l.t2(
+                    'Nothing on the account yet. His milk, the feed bought for '
+                    'his cattle, his share of the rent — whatever runs between '
+                    'the farm and %s goes here, and the balance is worked out '
+                    'from it.',
+                    name,
+                  ),
+                )
+              else
+                for (final e in account.entries) _Line(entry: e, name: name),
+              const SizedBox(height: 80),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _add(BuildContext context, String name) =>
+      showEntrySheet(context, name: name);
+}
+
+/// Putting a line in, or putting one right.
+Future<void> showEntrySheet(
+  BuildContext context, {
+  required String name,
+  FarmEntry? was,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  backgroundColor: T.surface,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(T.radius)),
+  ),
+  builder: (sheet) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.of(sheet).viewInsets.bottom),
+    child: ChangeNotifierProvider<Session>.value(
+      value: context.read<Session>(),
+      child: _EntrySheet(name: name, was: was),
+    ),
+  ),
+);
+
+/// Which way the account points, in words before figures.
+///
+/// "Rs 1,51,790" on its own is the question rather than the answer: the farm
+/// has to know whether that is money it is holding or money it is owed, and a
+/// minus sign in front of a rupee figure is not how four partners read one.
+class _Balance extends StatelessWidget {
+  const _Balance({required this.account});
+
+  final FarmAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final net = account.balance;
+    final name = account.name;
+
+    return HeroCard(
+      label: net == 0
+          ? l.t('All square')
+          : net > 0
+          ? l.t2('We owe %s', name)
+          : l.t2('%s owes us', name),
+      value: rs(net.abs()),
+      note: l.t3(
+        'Owed to him %s · owed by him %s',
+        rs(account.weOwe),
+        rs(account.heOwes),
+      ),
+    );
+  }
+}
+
+/// What the balance is made of.
+///
+/// So it can be read rather than merely believed. The parts add to the whole —
+/// there is a test that says so — which is the difference between a figure the
+/// four of them can check and one they have to accept.
+class _Breakdown extends StatelessWidget {
+  const _Breakdown({required this.account});
+
+  final FarmAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    return RegCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Kicker(l.t('What it is made of')),
+          const SizedBox(height: 8),
+          for (final e in account.breakdown.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l.t(e.key.label), style: T.body)),
+                  Money(e.value.abs(), incoming: e.value >= 0, settled: true),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.entry, required this.name});
+
+  final FarmEntry entry;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final gone = entry.isDeleted;
+    final ours = entry.side == FarmSide.heOwesUs;
+
+    return RegCard(
+      onTap: () {
+        if (context.read<Session>().canWrite) {
+          showEntrySheet(context, name: name, was: entry);
+        }
+      },
+      stripe: gone ? null : (ours ? T.moneyOut : T.moneyGet),
+      dim: gone,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.t(entry.reason.label),
+                  style: T.bodyMid.copyWith(
+                    decoration: gone ? TextDecoration.lineThrough : null,
+                    color: gone ? T.n600 : null,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    fmtDate(entry.date),
+                    if (entry.buyerName.isNotEmpty) entry.buyerName,
+                    entry.byName,
+                  ].join(' · '),
+                  style: T.meta,
+                ),
+                if (entry.note.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(entry.note, style: T.meta),
+                ],
+                if (gone) ...[
+                  const SizedBox(height: 5),
+                  Tag(
+                    l.t2('taken off by %s', entry.deletedByName ?? '—'),
+                    tone: TagTone.warn,
+                  ),
+                ] else if (!entry.byHand) ...[
+                  const SizedBox(height: 5),
+                  Tag(l.t('from the books')),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Opacity(
+            opacity: gone ? 0.45 : 1,
+            child: Money(entry.amount, incoming: !ours, settled: true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EntrySheet extends StatefulWidget {
+  const _EntrySheet({required this.name, this.was});
+
+  final String name;
+  final FarmEntry? was;
+
+  @override
+  State<_EntrySheet> createState() => _EntrySheetState();
+}
+
+class _EntrySheetState extends State<_EntrySheet> {
+  late final _amount = TextEditingController(
+    text: widget.was == null ? '' : qty(widget.was!.amount),
+  );
+  late final _note = TextEditingController(text: widget.was?.note ?? '');
+  late final _buyer = TextEditingController(text: widget.was?.buyerName ?? '');
+  late DateTime _on = widget.was?.date ?? DateTime.now();
+  late FarmReason _reason = widget.was?.reason ?? FarmReason.feed;
+  late FarmSide _side = widget.was?.side ?? FarmReason.feed.usually;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    _buyer.dispose();
+    super.dispose();
+  }
+
+  num? get _typed => num.tryParse(_amount.text.trim());
+
+  bool get _ready => (_typed ?? 0) > 0;
+
+  bool get _editing => widget.was != null;
+
+  Future<void> _pickDay() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _on,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked != null) setState(() => _on = picked);
+  }
+
+  Future<void> _save() async {
+    final l = L.read(context);
+    final actor = Actor.of(context.read<Session>().user!);
+    setState(() => _busy = true);
+    try {
+      if (_editing) {
+        await PartnerFarmRepo.correct(
+          actor,
+          widget.was!,
+          date: _on,
+          side: _side,
+          reason: _reason,
+          amount: _typed,
+          note: _note.text,
+          buyerName: _buyer.text,
+        );
+      } else {
+        await PartnerFarmRepo.add(
+          actor,
+          date: _on,
+          side: _side,
+          reason: _reason,
+          amount: _typed!,
+          note: _note.text,
+          buyerName: _buyer.text,
+        );
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        toast(context, l.t2('Could not save it. %s', e));
+      }
+    }
+  }
+
+  Future<void> _remove() async {
+    final l = L.read(context);
+    final ok = await confirm(
+      context,
+      title: l.t('Take this line off?'),
+      body: l.t(
+        'It stays on the page with your name against it, and stops counting '
+        'towards the balance. Nothing here is ever erased.',
+      ),
+      confirmLabel: l.t('Take it off'),
+    );
+    if (!ok || !mounted) return;
+
+    final actor = Actor.of(context.read<Session>().user!);
+    setState(() => _busy = true);
+    try {
+      await PartnerFarmRepo.remove(actor, widget.was!);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        toast(context, l.t2('Could not take it off. %s', e));
+      }
+    }
+  }
+
+  Future<void> _restore() async {
+    final l = L.read(context);
+    final actor = Actor.of(context.read<Session>().user!);
+    setState(() => _busy = true);
+    try {
+      await PartnerFarmRepo.restore(actor, widget.was!);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _busy = false);
+        toast(context, l.t2('Could not put it back. %s', e));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final isMaster = context.watch<Session>().role == Role.master;
+    final gone = widget.was?.isDeleted == true;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(T.gap),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _editing ? l.t('This line') : l.t('A line on the account'),
+                style: T.screenTitle,
+              ),
+              const SizedBox(height: T.gap),
+
+              Picker<FarmReason>(
+                label: l.t('What it is for'),
+                value: _reason,
+                items: [for (final r in FarmReason.values) (r, l.t(r.label))],
+                onChanged: (r) => setState(() {
+                  _reason = r;
+                  // The side follows the reason only while nobody has said
+                  // otherwise, and only on a new line. On a line being put
+                  // right, the side on it was somebody's decision.
+                  if (!_editing) _side = r.usually;
+                }),
+              ),
+              const SizedBox(height: T.gap),
+
+              Segmented<FarmSide>(
+                value: _side,
+                options: [
+                  (FarmSide.heOwesUs, l.t2('%s owes us', widget.name)),
+                  (FarmSide.weOweHim, l.t2('We owe %s', widget.name)),
+                ],
+                onChanged: (v) => setState(() => _side = v),
+              ),
+              const SizedBox(height: T.gap),
+
+              Field(
+                label: l.t('How much'),
+                controller: _amount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: T.gap),
+
+              GhostButton(
+                label: fmtDateFull(_on),
+                icon: Icons.event,
+                onPressed: _busy ? null : _pickDay,
+              ),
+              const SizedBox(height: T.gap),
+
+              Field(
+                label: l.t('Which buyer, if it is milk money'),
+                controller: _buyer,
+                hint: l.t('leave this empty if it is not'),
+              ),
+              const SizedBox(height: T.gap),
+
+              Field(
+                label: l.t('Note'),
+                controller: _note,
+                hint: l.t('what the two of you agreed'),
+              ),
+              const SizedBox(height: T.gap),
+
+              if (_editing && !widget.was!.byHand) ...[
+                RegCard(
+                  stripe: T.moneyDue,
+                  wash: T.moneyDueWash,
+                  child: Text(
+                    l.t(
+                      'This line came out of the books. It was written from an '
+                      'entry the farm made, so changing it here leaves the two '
+                      'disagreeing — put the entry right instead, unless you '
+                      'mean to overrule it.',
+                    ),
+                    style: T.body,
+                  ),
+                ),
+                const SizedBox(height: T.gap),
+              ],
+
+              PrimaryButton(
+                label: _editing ? l.t('Save the change') : l.t('Put it in'),
+                onPressed: _ready && !_busy ? _save : null,
+                busy: _busy,
+              ),
+
+              if (_editing && isMaster) ...[
+                const SizedBox(height: 8),
+                GhostButton(
+                  label: gone ? l.t('Put it back') : l.t('Take it off'),
+                  icon: gone ? Icons.undo : Icons.delete_outline,
+                  danger: !gone,
+                  onPressed: _busy ? null : (gone ? _restore : _remove),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1800,4 +1800,54 @@ const Map<String, String> romanUrdu = {
   'The shares, added up': 'Hissey, jama kar k',
   'Given up on': 'Chhor diya',
   'never coming back': 'kabhi wapas nahi aana',
+
+  // Doosra farm — us ka chalta hua khaata.
+  'The other farm': 'Doosra farm',
+  'Another farm whose milk goes out with yours — a running account for his milk, his feed and his share of the rent':
+      'Doosra farm jis ka doodh aap ke saath jata hai — us ke doodh, wanda aur kiraye ke hissey ka chalta hua khaata',
+  'What the other farm is called': 'Doosre farm ka naam',
+  'the name the four of you use for it':
+      'jo naam aap chaaron istemal karte hain',
+  'Save the name': 'Naam mehfooz karein',
+  'Put an entry in': 'Entry daalein',
+  'A line on the account': 'Khaate ki ek line',
+  'This line': 'Yeh line',
+  'Every line': 'Har line',
+  'All square': 'Hisab barabar',
+  'We owe %s': '%s ko dena hai',
+  '%s owes us': '%s se lena hai',
+  'Owed to him %s · owed by him %s': 'Us ko dena %s · us se lena %s',
+  'What it is made of': 'Kis kis cheez ka hai',
+  'What it is for': 'Kis cheez ke liye',
+  'Which buyer, if it is milk money': 'Kaun sa buyer, agar doodh ka paisa hai',
+  'leave this empty if it is not': 'na ho to khaali chhor dein',
+  'what the two of you agreed': 'jo aap dono ne tay kiya',
+  'from the books': 'kitaab se',
+  'taken off by %s': '%s ne hataya',
+  'Put it in': 'Daal dein',
+  'Save the change': 'Tabdeeli mehfooz karein',
+  'Take it off': 'Hata dein',
+  'Put it back': 'Wapas laga dein',
+  'Take this line off?': 'Yeh line hata dein?',
+  'It stays on the page with your name against it, and stops counting towards the balance. Nothing here is ever erased.':
+      'Line page par aap ke naam ke saath rahegi, bas hisab mein nahi ginni jaegi. Yahan kuch bhi mitaya nahi jata.',
+  'This line came out of the books. It was written from an entry the farm made, so changing it here leaves the two disagreeing — put the entry right instead, unless you mean to overrule it.':
+      'Yeh line kitaab se aai hai. Farm ki ek entry se bani thi, to ise yahan badalne par dono ka hisab alag ho jaega. Behtar hai entry ko theek karein, illa ke aap jaan boojh kar us par faisla badalna chahte hain.',
+  'Nothing on the account yet. His milk, the feed bought for his cattle, his share of the rent — whatever runs between the farm and %s goes here, and the balance is worked out from it.':
+      'Khaate mein abhi kuch nahi. Us ka doodh, us ki gaayon ka wanda, kiraye ka us ka hissa — jo kuch farm aur %s ke darmiyan chalta hai wo yahan aata hai, aur balance usi se nikalta hai.',
+  'Could not read the account. %s': 'Khaata nahi parh saka. %s',
+  'Could not take it off. %s': 'Hata nahi saka. %s',
+  'Could not put it back. %s': 'Wapas nahi laga saka. %s',
+
+  // Khaate ki lines ke naam.
+  'We owe him': 'Us ko dena hai',
+  'He owes us': 'Us se lena hai',
+  'His milk, collected from the buyer': 'Us ka doodh, buyer se wasool hua',
+  'Feed bought for his cattle': 'Us ki gaayon ka wanda',
+  'His share of the rent': 'Kiraye mein us ka hissa',
+  'His share of the advance on the place': 'Jagah ke advance mein us ka hissa',
+  "A buyer's security that went to him": 'Buyer ki security jo us ko gayi',
+  'Money handed over to him': 'Us ko diya gaya paisa',
+  'Money taken from him': 'Us se liya gaya paisa',
+  'Something else': 'Koi aur cheez',
 };

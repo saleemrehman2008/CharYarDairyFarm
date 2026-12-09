@@ -31,6 +31,33 @@ class FarmSetupScreen extends StatefulWidget {
 class _FarmSetupScreenState extends State<FarmSetupScreen> {
   bool _busy = false;
 
+  final _farmName = TextEditingController();
+  bool _nameLoaded = false;
+
+  @override
+  void dispose() {
+    _farmName.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveFarmName() async {
+    final l = L.read(context);
+    final typed = _farmName.text.trim();
+    if (typed.isEmpty) return;
+
+    setState(() => _busy = true);
+    try {
+      await Db.farmSettings.set({
+        'partnerFarmName': typed,
+      }, SetOptions(merge: true));
+      if (mounted) toast(context, l.t('Saved.'));
+    } catch (e) {
+      if (mounted) toast(context, l.t2('Could not save it. %s', e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   /// What an entry has to say before it saves.
   ///
   /// Written as an explicit false rather than by leaving it out, because
@@ -123,6 +150,13 @@ class _FarmSetupScreenState extends State<FarmSetupScreen> {
     final f = context.watch<Session>().features;
     final s = context.watch<Session>().settings;
 
+    // Seeded once rather than on every build, so a name being typed is not
+    // overwritten the moment the settings come back down the wire.
+    if (!_nameLoaded) {
+      _nameLoaded = true;
+      _farmName.text = s.partnerFarmName;
+    }
+
     return FarmScaffold(
       title: l.t('What the farm runs'),
       showBack: true,
@@ -190,6 +224,38 @@ class _FarmSetupScreenState extends State<FarmSetupScreen> {
                   enabled: !_busy,
                   onChanged: (v) => _set(Feature.cattle, v, f),
                 ),
+                const Divider(height: 22),
+                // Off until somebody turns it on, and off is the farm as it
+                // was: nowhere asks for a second lot of litres and no record
+                // carries the other farm's name. Switched on in the middle of
+                // a month it changes nothing already entered — a day with no
+                // second lot of litres on it is the farm's own milk, which is
+                // what every day in the books already is.
+                SwitchRow(
+                  title: l.t('The other farm'),
+                  note: l.t(
+                    'Another farm whose milk goes out with yours — a running '
+                    'account for his milk, his feed and his share of the rent',
+                  ),
+                  value: f.partnerFarm,
+                  enabled: !_busy,
+                  onChanged: (v) => _set(Feature.partnerFarm, v, f),
+                ),
+                if (f.partnerFarm) ...[
+                  const SizedBox(height: 12),
+                  Field(
+                    label: l.t('What the other farm is called'),
+                    controller: _farmName,
+                    hint: l.t('the name the four of you use for it'),
+                  ),
+                  const SizedBox(height: 8),
+                  GhostButton(
+                    label: l.t('Save the name'),
+                    icon: Icons.check,
+                    compact: true,
+                    onPressed: _busy ? null : _saveFarmName,
+                  ),
+                ],
                 const Divider(height: 22),
                 SwitchRow(
                   title: l.t('Books'),

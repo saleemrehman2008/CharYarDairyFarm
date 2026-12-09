@@ -76,6 +76,19 @@ enum Feature {
 
   cattle('cattle'),
 
+  /// The other farm whose milk goes out with the farm's own.
+  ///
+  /// Char Yar sells Samad's milk to the same buyers, buys his cattle their
+  /// feed, and holds half the rented place's advance against his name. The
+  /// money runs both ways, so he is a running account rather than a customer.
+  ///
+  /// Off until the master switches it on, and off is the farm as it was: no
+  /// second set of litres is asked for anywhere, and no record carries his
+  /// name. Switched on in the middle of a month it changes nothing that has
+  /// already been entered — a day with no second lot of litres on it is the
+  /// farm's own milk, which is what every day in the books already is.
+  partnerFarm('partnerFarm'),
+
   /// Entries, the ledger, reports and closing a period. The farm's own books
   /// keep working whatever else is switched off, so this one is always on.
   books('books');
@@ -113,6 +126,7 @@ class Features {
   bool get khaata => has(Feature.khaata);
   bool get rider => has(Feature.rider);
   bool get cattle => has(Feature.cattle);
+  bool get partnerFarm => has(Feature.partnerFarm);
 
   /// Anything a customer can do at all. With both off, a customer's app has
   /// nothing in it, so they are told so rather than shown empty tabs.
@@ -159,6 +173,7 @@ class FarmSettings {
     required this.lastSyncAt,
     required this.syncOk,
     required this.sheetTabs,
+    this.partnerFarmName = 'The other farm',
     required this.syncError,
     required this.features,
     this.insists = Insists.all,
@@ -202,6 +217,13 @@ class FarmSettings {
   /// because somebody typed into it by hand — is put right by the whole-Sheet
   /// write that runs when an app opens.
   final Map<String, String> sheetTabs;
+
+  /// What the other farm is called, so no screen has to say "the other farm".
+  ///
+  /// Kept as a setting rather than written into the app, because the farm
+  /// named it after a person and a person can be replaced by an arrangement
+  /// with somebody else without the code being touched.
+  final String partnerFarmName;
 
   /// What went wrong the last time the Sheet was written, so the master can
   /// see it without plugging the phone into anything.
@@ -254,6 +276,9 @@ class FarmSettings {
       lastSyncAt: dt(m['lastSyncAt']),
       syncOk: m['syncOk'] == null ? true : b(m['syncOk']),
       sheetTabs: _texts(m['sheetTabs']),
+      partnerFarmName: s(m['partnerFarmName']).trim().isEmpty
+          ? 'The other farm'
+          : s(m['partnerFarmName']).trim(),
       syncError: s(m['syncError']),
       features: Features.from(m['features']),
       insists: Insists.read(m['insists']),

@@ -1935,4 +1935,59 @@ const Map<String, String> urduScript = {
   'The shares, added up': 'حصے، جمع کر کے',
   'Given up on': 'چھوڑ دیا',
   'never coming back': 'کبھی واپس نہیں آنا',
+
+  // The other farm, and its running account.
+  'The other farm': 'دوسرا فارم',
+  'Another farm whose milk goes out with yours — a running account for his milk, his feed and his share of the rent':
+      'دوسرا فارم جس کا دودھ آپ کے ساتھ جاتا ہے — اس کے دودھ، وانڈے اور '
+      'کرائے کے حصے کا چلتا ہوا کھاتا',
+  'What the other farm is called': 'دوسرے فارم کا نام',
+  'the name the four of you use for it': 'جو نام آپ چاروں استعمال کرتے ہیں',
+  'Save the name': 'نام محفوظ کریں',
+  'Put an entry in': 'اندراج ڈالیں',
+  'A line on the account': 'کھاتے کی ایک سطر',
+  'This line': 'یہ سطر',
+  'Every line': 'ہر سطر',
+  'All square': 'حساب برابر',
+  'We owe %s': '%s کو دینا ہے',
+  '%s owes us': '%s سے لینا ہے',
+  'Owed to him %s · owed by him %s': 'اس کو دینا %s · اس سے لینا %s',
+  'What it is made of': 'کس کس چیز کا ہے',
+  'What it is for': 'کس چیز کے لیے',
+  'Which buyer, if it is milk money': 'کون سا خریدار، اگر دودھ کا پیسہ ہے',
+  'leave this empty if it is not': 'نہ ہو تو خالی چھوڑ دیں',
+  'what the two of you agreed': 'جو آپ دونوں نے طے کیا',
+  'from the books': 'کتاب سے',
+  'taken off by %s': '%s نے ہٹایا',
+  'Put it in': 'ڈال دیں',
+  'Save the change': 'تبدیلی محفوظ کریں',
+  'Take it off': 'ہٹا دیں',
+  'Put it back': 'واپس لگا دیں',
+  'Take this line off?': 'یہ سطر ہٹا دیں؟',
+  'It stays on the page with your name against it, and stops counting towards the balance. Nothing here is ever erased.':
+      'سطر صفحے پر آپ کے نام کے ساتھ رہے گی، بس حساب میں شمار نہیں ہوگی۔ '
+      'یہاں کچھ بھی مٹایا نہیں جاتا۔',
+  'This line came out of the books. It was written from an entry the farm made, so changing it here leaves the two disagreeing — put the entry right instead, unless you mean to overrule it.':
+      'یہ سطر کتاب سے آئی ہے۔ فارم کے ایک اندراج سے بنی تھی، تو اسے یہاں '
+      'بدلنے پر دونوں کا حساب الگ ہو جائے گا۔ بہتر ہے اندراج کو ٹھیک کریں، '
+      'الا کہ آپ جان بوجھ کر اس پر فیصلہ بدلنا چاہتے ہیں۔',
+  'Nothing on the account yet. His milk, the feed bought for his cattle, his share of the rent — whatever runs between the farm and %s goes here, and the balance is worked out from it.':
+      'کھاتے میں ابھی کچھ نہیں۔ اس کا دودھ، اس کی گایوں کا وانڈا، کرائے کا '
+      'اس کا حصہ — جو کچھ فارم اور %s کے درمیان چلتا ہے وہ یہاں آتا ہے، '
+      'اور حساب اسی سے نکلتا ہے۔',
+  'Could not read the account. %s': 'کھاتا نہیں پڑھ سکا۔ %s',
+  'Could not take it off. %s': 'ہٹا نہیں سکا۔ %s',
+  'Could not put it back. %s': 'واپس نہیں لگا سکا۔ %s',
+
+  // What each line on the account is called.
+  'We owe him': 'اس کو دینا ہے',
+  'He owes us': 'اس سے لینا ہے',
+  'His milk, collected from the buyer': 'اس کا دودھ، خریدار سے وصول ہوا',
+  'Feed bought for his cattle': 'اس کی گایوں کا وانڈا',
+  'His share of the rent': 'کرائے میں اس کا حصہ',
+  'His share of the advance on the place': 'جگہ کی پیشگی میں اس کا حصہ',
+  "A buyer's security that went to him": 'خریدار کی ضمانت جو اس کو گئی',
+  'Money handed over to him': 'اس کو دیا گیا پیسہ',
+  'Money taken from him': 'اس سے لیا گیا پیسہ',
+  'Something else': 'کوئی اور چیز',
 };

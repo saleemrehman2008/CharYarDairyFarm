@@ -17,4 +17,5 @@ export 'partner.dart';
 export 'product.dart';
 export 'rider_day.dart';
 export 'txn.dart';
+export 'partner_farm.dart';
 export 'udhaar.dart';

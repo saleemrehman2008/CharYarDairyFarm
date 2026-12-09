@@ -25,6 +25,7 @@ import 'activity_log_screen.dart';
 import 'cattle_screen.dart';
 import 'farm_setup_screen.dart';
 import 'handovers_screen.dart';
+import 'partner_farm_screen.dart';
 import 'payment_details_screen.dart';
 import 'team_access_screen.dart';
 import 'udhaar_registrations_screen.dart';
@@ -119,6 +120,16 @@ class MoreScreen extends StatelessWidget {
               tone: T.moneyDue,
               onTap: () => _push(context, store, const AuditScreen()),
             ),
+            // Beside the books rather than under the khaata, because the
+            // other farm is not a customer: the money runs both ways and
+            // the balance can point either.
+            if (f.partnerFarm)
+              _Row(
+                label: session.settings.partnerFarmName,
+                icon: Icons.handshake_outlined,
+                tone: T.accent600,
+                onTap: () => _push(context, store, const PartnerFarmScreen()),
+              ),
             _Row(
               label: l.t('About'),
               icon: Icons.info_outline,
