@@ -21,6 +21,7 @@ class Delivery {
     required this.monthId,
     required this.litres,
     required this.rate,
+    this.otherLitres = 0,
     required this.slot,
     this.shift,
     required this.deliveredByName,
@@ -36,6 +37,16 @@ class Delivery {
   final String monthId;
   final num litres;
   final num rate;
+
+  /// How many of [litres] are the other farm's.
+  ///
+  /// Inside the day's litres, not on top of them: the buyer took eighty
+  /// litres and thirty-six of them were his. Said this way round, every
+  /// figure the app already draws — what the buyer owes, the bill total,
+  /// the month's milk — stays exactly the figure it is today, because a day
+  /// written before any of this says nothing here and nothing minus nothing
+  /// is the whole day.
+  final num otherLitres;
 
   /// Which round the customer is on — morning or evening. His standing
   /// arrangement, not what this record is about.
@@ -58,7 +69,29 @@ class Delivery {
   final DateTime createdAt;
 
   /// What this day is worth, which is nothing until a rate is agreed.
+  ///
+  /// The whole day, which is what the buyer owes for it. He took the milk
+  /// and he pays for all of it; whose cattle it came from is between the
+  /// two farms and no business of his.
   num get amount => litres * rate;
+
+  /// The farm's own milk on this day, and what it earned.
+  ///
+  /// Clamped at nothing, because a day claiming more of the other farm's
+  /// milk than it has litres is a mistake, and a mistake should read as
+  /// nothing earned rather than as money owed back.
+  num get ourLitres {
+    final ours = litres - otherLitres;
+    return ours > 0 ? ours : 0;
+  }
+
+  num get ourAmount => ourLitres * rate;
+
+  /// The other farm's milk on this day, and what the farm owes him for it.
+  num get otherAmount => otherLitres * rate;
+
+  /// Whether any of this day belongs to the other farm.
+  bool get shared => otherLitres > 0;
 
   /// Whether anybody has said what a litre was worth on this day.
   ///
@@ -93,6 +126,7 @@ class Delivery {
       monthId: s(m['monthId']).isEmpty ? monthIdOf(date) : s(m['monthId']),
       litres: n(m['litres']),
       rate: n(m['rate']),
+      otherLitres: n(m['otherLitres']),
       slot: s(m['slot']).isEmpty ? 'morning' : s(m['slot']),
       shift: s(m['shift']).isEmpty ? null : s(m['shift']),
       deliveredByName: s(m['deliveredByName']),

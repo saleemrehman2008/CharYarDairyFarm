@@ -46,6 +46,8 @@ class BillRepo {
     final billRef = Db.bills.doc(Bill.idFor(account.uid, monthId));
     num litres = 0;
     num thisMonth = 0;
+    num otherLitres = 0;
+    num otherAmount = 0;
     num carried = 0;
     var topUp = false;
 
@@ -71,6 +73,10 @@ class BillRepo {
 
       litres = fresh.fold<num>(0, (a, d) => a + d.litres);
       thisMonth = fresh.fold<num>(0, (a, d) => a + d.amount);
+      // The other farm's part of the same days, carried onto the bill so
+      // the paper keeps saying what it said once the days have moved on.
+      otherLitres = fresh.fold<num>(0, (a, d) => a + d.otherLitres);
+      otherAmount = fresh.fold<num>(0, (a, d) => a + d.otherAmount);
       topUp = existing != null;
       // What was owing before this month's statement opened. On a top-up the
       // figure already on the bill is the right one — by now the account
@@ -83,6 +89,8 @@ class BillRepo {
         'monthId': monthId,
         'litres': (existing?.litres ?? 0) + litres,
         'thisMonth': (existing?.thisMonth ?? 0) + thisMonth,
+        'otherLitres': (existing?.otherLitres ?? 0) + otherLitres,
+        'otherAmount': (existing?.otherAmount ?? 0) + otherAmount,
         'previousBalance': carried,
         if (existing == null) 'paid': 0,
         if (existing == null) 'createdAt': FieldValue.serverTimestamp(),

@@ -544,12 +544,39 @@ class _RoundRowState extends State<_RoundRow> {
   late final TextEditingController _litres = TextEditingController(
     text: qty(widget.delivery?.litres ?? widget.account.litresPerDay),
   );
+
+  /// The other farm's part of this day, when the farm runs one.
+  ///
+  /// Seeded from the day itself and from no standing figure, unlike the
+  /// litres beside it. How much of a day is his changes day to day, and a
+  /// box that filled itself in would be the app putting litres on a bill
+  /// that nobody counted.
+  late final TextEditingController _other = TextEditingController(
+    text: (widget.delivery?.otherLitres ?? 0) > 0
+        ? qty(widget.delivery!.otherLitres)
+        : '',
+  );
+
   bool _busy = false;
 
   @override
   void dispose() {
     _litres.dispose();
+    _other.dispose();
     super.dispose();
+  }
+
+  /// His litres as typed, never more than the day has.
+  ///
+  /// The whole day is what the buyer took; his part is inside it. Typed
+  /// over the total it would make the farm's own milk negative, so it is
+  /// held at the total and the day reads as entirely his, which is what
+  /// somebody typing that meant.
+  num get _otherLitres {
+    final typed = num.tryParse(_other.text.trim()) ?? 0;
+    if (typed <= 0) return 0;
+    final day = num.tryParse(_litres.text.trim()) ?? 0;
+    return typed > day ? day : typed;
   }
 
   bool get _delivered => widget.delivery != null;
@@ -582,6 +609,7 @@ class _RoundRowState extends State<_RoundRow> {
         litres: litres,
         date: widget.day,
         shift: widget.shift,
+        otherLitres: clear ? 0 : _otherLitres,
       );
       if (!mounted) return;
       // On the last day of the month marking a delivery also raises that
@@ -616,10 +644,16 @@ class _RoundRowState extends State<_RoundRow> {
     // right: four of them run the round between them, and a round only one
     // man can write is a round that stops when he is busy. The day carries
     // who marked it, and every correction is in the activity log.
-    final role = context.watch<Session>().role;
+    final session = context.watch<Session>();
+    final role = session.role;
     final founder = role == Role.master || role == Role.investor;
     final canMark = role == Role.staff || founder;
     final canUndo = founder;
+
+    // The other farm, and what the four of them call it. Switched off, and
+    // this card is the card it has always been.
+    final sharedRound = session.features.partnerFarm;
+    final otherName = session.settings.partnerFarmName;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: T.gap),
@@ -681,12 +715,39 @@ class _RoundRowState extends State<_RoundRow> {
                           ],
                         ),
                 ),
+                // The other farm's part of this day, beside the day's
+                // litres rather than under them: the two figures are read
+                // together, and his is only ever a part of hers.
+                if (sharedRound && canMark) ...[
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 92,
+                    child: Field(
+                      label: otherName,
+                      controller: _other,
+                      keyboardType: TextInputType.number,
+                      hint: '0',
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
                 const SizedBox(width: 10),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
-                      litres > 0 ? l.t2('%s L on his khaata', qty(litres)) : '',
+                      litres <= 0
+                          ? ''
+                          : _otherLitres > 0
+                          // Said in full, both farms named, because this
+                          // is the line somebody reads back to check they
+                          // typed the day the way they meant it.
+                          ? l.t3(
+                              '%s L ours · %s L his',
+                              qty(litres - _otherLitres),
+                              qty(_otherLitres),
+                            )
+                          : l.t2('%s L on his khaata', qty(litres)),
                       style: T.meta,
                     ),
                   ),

@@ -1990,4 +1990,5 @@ const Map<String, String> urduScript = {
   'Money handed over to him': 'اس کو دیا گیا پیسہ',
   'Money taken from him': 'اس سے لیا گیا پیسہ',
   'Something else': 'کوئی اور چیز',
+  '%s L ours · %s L his': '%s L اپنا · %s L اس کا',
 };

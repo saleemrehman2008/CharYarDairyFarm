@@ -267,6 +267,12 @@ class _BillCardState extends State<_BillCard> {
   @override
   Widget build(BuildContext context) {
     final b = widget.bill;
+
+    // Read off the bill, not off the switch: a bill raised while the other
+    // farm was running keeps its two lines even if somebody switches it off
+    // afterwards. The paper the buyer was handed does not change.
+    final otherName = context.watch<Session>().settings.partnerFarmName;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: T.gap),
       child: RegCard(
@@ -295,9 +301,27 @@ class _BillCardState extends State<_BillCard> {
             const SizedBox(height: 2),
             Text(monthName(b.monthId), style: T.meta),
             const SizedBox(height: 12),
+            // Two farms on one bill: whose milk it was, and then the total.
+            //
+            // The farm asked for exactly this — "dono ka alag alag b ana
+            // chahiye or total b ta k buyer se me total le sakon". So the
+            // split is above the total and the total is the figure in bold:
+            // the buyer owes all of it and pays once, and the two lines
+            // above are for the two farms to settle between themselves.
+            if (b.shared) ...[
+              _Line(
+                label: '${qty(b.ourLitres)} L ours',
+                value: rs(b.ourAmount),
+              ),
+              _Line(
+                label: '${qty(b.otherLitres)} L $otherName',
+                value: rs(b.otherAmount),
+              ),
+            ],
             _Line(
               label: '${qty(b.litres)} L this month',
               value: rs(b.thisMonth),
+              strong: b.shared,
             ),
             if (b.previousBalance > 0)
               _Line(label: 'Carried over', value: rs(b.previousBalance)),

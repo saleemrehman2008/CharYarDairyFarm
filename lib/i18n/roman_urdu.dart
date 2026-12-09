@@ -1850,4 +1850,5 @@ const Map<String, String> romanUrdu = {
   'Money handed over to him': 'Us ko diya gaya paisa',
   'Money taken from him': 'Us se liya gaya paisa',
   'Something else': 'Koi aur cheez',
+  '%s L ours · %s L his': '%s L apna · %s L us ka',
 };

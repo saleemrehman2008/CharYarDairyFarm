@@ -98,7 +98,17 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// against eighteen on one bill, half and half on the rent — so no ratio
   /// the app could hold would be right twice. Empty means none of it is his.
   final _otherFarm = TextEditingController();
-  FarmReason _otherFarmFor = FarmReason.feed;
+
+  /// What his share is usually for, which the direction decides: feed on a
+  /// bill the farm paid, his milk money on a sale it took in. Set once, so
+  /// changing the heading afterwards does not undo what somebody picked.
+  late FarmReason _otherFarmFor = _incoming
+      ? FarmReason.milkMoney
+      : FarmReason.feed;
+
+  /// Whether the money is coming in, which decides which way his share
+  /// points and how the line under the box reads.
+  bool get _incoming => widget.flow == MoneyFlow.incoming;
 
   /// Starts empty, and the farm asked for that: nothing in this form is
   /// filled in for somebody, because a figure nobody chose is a figure
@@ -328,18 +338,38 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// What the farm calls the other farm, for the heading on its box.
   String get _otherFarmName => context.read<Session>().settings.partnerFarmName;
 
-  /// Asked only on money going out, and only while the other farm is
-  /// switched on. Money coming in is the farm's own sale or receipt: his
-  /// milk reaches his account from the sale entry, not from here, so a box
-  /// on this form would be a second place to say the same thing.
-  bool get _otherFarmAsked =>
-      context.read<Session>().features.partnerFarm &&
-      widget.flow == MoneyFlow.outgoing;
+  /// Asked on money going out, and on a milk sale coming in.
+  ///
+  /// Money out, because the farm buys his feed on its own bill and pays
+  /// the rent on a place they share. A milk sale in, because the daily
+  /// sale is entered here and some of those litres are his.
+  ///
+  /// Not on anything else coming in. A khaata receipt is money against a
+  /// bill, and his part of that bill was already said on the days behind
+  /// it — see [Delivery.otherLitres]. Asking again here would put the same
+  /// milk on his account twice.
+  bool get _otherFarmAsked {
+    if (!context.read<Session>().features.partnerFarm) return false;
+    if (widget.flow == MoneyFlow.outgoing) return true;
+    return _type == TxnType.sale && _category == milkCategory;
+  }
 
-  /// His part of this bill, or zero when the box is empty or not a number.
+  /// Which way his share points, which the direction of the money decides.
+  ///
+  /// Money the farm paid out is money he owes it back. Money the farm took
+  /// in for his milk is money it owes him — it is holding his cash, not
+  /// earning it.
+  FarmSide get _otherFarmSide =>
+      widget.flow == MoneyFlow.outgoing ? FarmSide.heOwesUs : FarmSide.weOweHim;
+
+  /// His part of this entry, or zero when the box is empty or not a number.
+  ///
+  /// Never more than the entry itself: a share larger than the bill would
+  /// put a figure on his account that no paper backs.
   num get _otherFarmShare {
     final typed = num.tryParse(_otherFarm.text.trim()) ?? 0;
-    return typed > 0 ? typed : 0;
+    if (typed <= 0) return 0;
+    return typed > _amount ? _amount : typed;
   }
 
   /// True when this entry is milk moving in or out, and so has to say which
@@ -462,6 +492,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     // Read before anything is awaited, because after an await this screen
     // may be gone and the context with it.
     final otherFarmShare = _otherFarmAsked ? _otherFarmShare : 0;
+    final otherFarmSide = _otherFarmSide;
     final otherFarmFor = _otherFarmFor;
 
     if (_aboutAWage) {
@@ -707,7 +738,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           await PartnerFarmRepo.add(
             actor,
             date: _when,
-            side: FarmSide.heOwesUs,
+            side: otherFarmSide,
             reason: otherFarmFor,
             amount: otherFarmShare,
             note: _category,
@@ -1295,7 +1326,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           if (_otherFarmAsked) ...[
             const SizedBox(height: T.gap),
             const Divider(height: 22),
-            Kicker('$_otherFarmName and this bill'),
+            Kicker(
+              _incoming
+                  ? '$_otherFarmName and this sale'
+                  : '$_otherFarmName and this bill',
+            ),
             const SizedBox(height: 6),
             Field(
               label: 'His share (Rs)',
@@ -1307,9 +1342,16 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             if (_otherFarmShare > 0) ...[
               const SizedBox(height: 5),
               Text(
-                'Read it off the bill. All ${rs(_amount)} still goes out of '
-                'the farm, and ${rs(_otherFarmShare)} of it goes on '
-                "$_otherFarmName's account as money he owes.",
+                _incoming
+                    // Cash the farm is holding for him, not cash it earned.
+                    ? 'All ${rs(_amount)} came into the farm, and '
+                          '${rs(_otherFarmShare)} of it goes on '
+                          "$_otherFarmName's account as money the farm owes "
+                          'him for his milk.'
+                    : 'Read it off the bill. All ${rs(_amount)} still goes '
+                          'out of the farm, and ${rs(_otherFarmShare)} of it '
+                          "goes on $_otherFarmName's account as money he "
+                          'owes.',
                 style: T.meta,
               ),
               const SizedBox(height: T.pad),

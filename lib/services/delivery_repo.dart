@@ -28,6 +28,7 @@ class DeliveryRepo {
     required num litres,
     required DateTime date,
     String? shift,
+    num otherLitres = 0,
   }) async {
     final id = Delivery.idFor(account.uid, date, shift);
 
@@ -78,6 +79,13 @@ class DeliveryRepo {
       // up on the 14th.
       'monthId': monthIdOf(date),
       'litres': litres,
+      // How many of them are the other farm's, inside the day's litres and
+      // never more than them. Written every time, zero included, so
+      // correcting a day back down to none of his clears the old figure
+      // rather than leaving it standing.
+      'otherLitres': otherLitres <= 0
+          ? 0
+          : (otherLitres > litres ? litres : otherLitres),
       // No rate. Milk goes out before anybody has agreed what it is
       // worth — that is settled every ten days, afterwards — and a day
       // stamped with the standing rate would be the app putting a figure
