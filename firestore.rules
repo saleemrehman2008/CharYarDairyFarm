@@ -340,6 +340,29 @@ service cloud.firestore {
       allow delete: if isMaster();
     }
 
+    // ---- The other farm ----
+    //
+    // A second farm whose milk goes out with Char Yar's. The money runs
+    // both ways, so the balance can point either: he is neither a customer
+    // nor a partner, and the account says which way each line points.
+    //
+    // A partner may write a line and correct one, because a partner is who
+    // buys the feed and collects the milk money. Every correction is logged
+    // with the figure it replaced, so overruling one is on the record rather
+    // than quiet.
+    //
+    // Nothing is deleted. A line taken off keeps its place on the page with
+    // the name of whoever took it off, which is what isDeleted is for.
+    match /partner_farm/{id} {
+      allow read: if canSee();
+
+      allow create: if isPartner();
+
+      allow update: if isPartner();
+
+      allow delete: if false;
+    }
+
     // ---- The farm's room ----
     //
     // Only the people who run the farm are in it: a customer or a rider can
