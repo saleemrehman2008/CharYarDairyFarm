@@ -2395,3 +2395,245 @@ List<Stretch> tenDayStretches(List<Txn> rows) {
 num givenUpOn(List<Txn> ledger) => ledger
     .where((t) => !t.isDeleted && t.movedNoCash)
     .fold<num>(0, (a, t) => a + t.amount);
+
+// ---- one man's wage, month by month ----
+
+/// One piece of one month's wage.
+///
+/// The farm pays a wage in parts — five thousand on the 5th, ten on the
+/// 28th, the rest in the first week of the next month — and the slip has
+/// to show the parts, not just what they came to. A man who is told
+/// "November: 24,000 paid" cannot check that against anything. Told "5
+/// Nov 5,000, 28 Nov 10,000, 3 Dec 9,000" he can check every one of them
+/// against the day he was handed the money.
+class WagePart {
+  const WagePart({
+    required this.date,
+    required this.amount,
+    required this.note,
+    required this.handOverLine,
+    required this.enteredBy,
+    required this.carriesItsMonth,
+  });
+
+  final DateTime date;
+  final num amount;
+  final String note;
+
+  /// "Cash · Riaz", when the money has moved.
+  final String handOverLine;
+  final String enteredBy;
+
+  /// True when the entry says which month it is for.
+  ///
+  /// Entries written before the books recorded that have to be found by
+  /// their date instead, which puts November's wage paid on the 3rd of
+  /// December into December. The slip marks those rather than hiding the
+  /// guess — see [Txn.wageFor].
+  final bool carriesItsMonth;
+}
+
+/// One month of one man's wage: what he earned, and what went out against it.
+class WageMonth {
+  const WageMonth({
+    required this.key,
+    required this.from,
+    required this.to,
+    required this.due,
+    required this.fullMonth,
+    required this.advanceOff,
+    required this.parts,
+  });
+
+  /// '2026-11' — the same mark the entries themselves carry.
+  final String key;
+
+  /// The calendar month, which is the window the salary form itself asks
+  /// on. The two have to agree: a slip that works the month out one way
+  /// and the form another is how this app would come to show one figure
+  /// and pay a different one.
+  final DateTime from;
+  final DateTime to;
+
+  /// What the month earned him.
+  ///
+  /// A whole month pays the whole wage; a man who joined or left partway
+  /// through is owed for the days he was here. [Employee.payForWindow]
+  /// settles both.
+  final num due;
+
+  /// What a whole month of his is worth, so a part month can say it is one.
+  ///
+  /// Carried rather than compared against his record outside, because the
+  /// record may have been raised since: a month paid at the old wage is not
+  /// a part month, and calling it one would have the page invent a
+  /// shortfall nobody owes.
+  final num fullMonth;
+
+  /// True when he was only here for part of this month.
+  bool get partMonth => due > 0 && due < fullMonth;
+
+  /// What this month's wages took back off an advance already drawn.
+  final num advanceOff;
+
+  /// Every piece paid against this month, oldest first.
+  final List<WagePart> parts;
+
+  num get paid => parts.fold<num>(0, (a, p) => a + p.amount);
+
+  /// What the farm still has to hand over on this month.
+  num get left {
+    final l = due - paid;
+    return l > 0 ? l : 0;
+  }
+
+  /// What went out over and above the month's wage.
+  ///
+  /// Shown rather than swallowed. It is usually a wage typed against the
+  /// wrong month, and the only way anybody finds that is by seeing it.
+  num get over {
+    final o = paid - due;
+    return o > 0 ? o : 0;
+  }
+
+  /// What he actually took home, once the advance had its share.
+  num get inHand {
+    final g = paid - advanceOff;
+    return g > 0 ? g : 0;
+  }
+
+  bool get settled => left <= 0 && paid > 0;
+  bool get untouched => parts.isEmpty;
+  int get pieces => parts.length;
+}
+
+/// What the farm owes one man and what it has paid him, a month at a time.
+///
+/// The farm asked for this and the reason is worth keeping: a wage goes out
+/// in pieces, so the one figure a salary slip used to show — everything
+/// ever paid him — answers no question anybody has. Whoever is paying wants
+/// to know which month is short, and the man being paid wants to know the
+/// same thing about a different month. Both are reading for a month that
+/// does not add up, and neither can find it in a total.
+///
+/// Every month from the one he joined in to [upTo] is on the list, the
+/// latest first, including the months nothing went out in — a month with
+/// nothing against it is the most important line on the page, and leaving
+/// it off is how it stays unnoticed.
+///
+/// A man who has left stops at the month he left in. Settling him up to
+/// today when he went three weeks ago would show the farm owing him for
+/// weeks he was not here.
+List<WageMonth> wageMonthsFor(
+  List<Txn> ledger,
+  Employee who, {
+  required DateTime upTo,
+}) {
+  final key = partyKey(who.name);
+
+  // His wage entries, gathered once. Walking the whole ledger a month at a
+  // time is the same work done twelve times over.
+  final wages =
+      ledger
+          .where(
+            (t) =>
+                !t.isDeleted &&
+                t.category == salariesCategory &&
+                partyKey(t.party) == key,
+          )
+          .toList()
+        ..sort((a, b) => a.date.compareTo(b.date));
+
+  // What each wage took back off an advance, read off the take-back rows
+  // that point at it.
+  final tookBack = <String, num>{};
+  for (final t in ledger) {
+    if (t.isDeleted || !t.isWageAdvanceBack) continue;
+    final on = t.settlesTxnId;
+    if (on == null) continue;
+    tookBack[on] = (tookBack[on] ?? 0) + t.amount;
+  }
+
+  var last = DateTime(upTo.year, upTo.month, 1);
+  final leftOn = who.leftOn;
+  if (leftOn != null) {
+    final gone = DateTime(leftOn.year, leftOn.month, 1);
+    if (gone.isBefore(last)) last = gone;
+  }
+
+  final out = <WageMonth>[];
+  var cursor = DateTime(who.joinedOn.year, who.joinedOn.month, 1);
+  // A man is not paid five years in one go, and a loop over his wages
+  // should not be the thing that hangs the phone if a date goes wrong.
+  for (var guard = 0; guard < 600 && !cursor.isAfter(last); guard++) {
+    final from = cursor;
+    final to = DateTime(cursor.year, cursor.month + 1, 0);
+    final k = '${from.year}-${from.month.toString().padLeft(2, '0')}';
+
+    final mine = wages.where(
+      (t) => t.wageFor == null
+          ? !t.date.isBefore(from) &&
+                !t.date.isAfter(DateTime(to.year, to.month, to.day, 23, 59, 59))
+          : t.wageFor == k,
+    );
+
+    final parts = [
+      for (final t in mine)
+        WagePart(
+          date: t.date,
+          amount: t.amount,
+          note: t.note,
+          handOverLine: t.handOverLine,
+          enteredBy: t.createdByName,
+          carriesItsMonth: t.wageFor != null,
+        ),
+    ];
+
+    final due = who.payForWindow(from: from, to: to);
+    if (due > 0 || parts.isNotEmpty) {
+      out.add(
+        WageMonth(
+          key: k,
+          from: from,
+          to: to,
+          due: due,
+          fullMonth: who.monthly,
+          advanceOff: mine.fold<num>(0, (a, t) => a + (tookBack[t.id] ?? 0)),
+          parts: parts,
+        ),
+      );
+    }
+    cursor = DateTime(cursor.year, cursor.month + 1, 1);
+  }
+
+  // Latest first: the month somebody opens this page about is almost
+  // always the one that has just gone.
+  return out.reversed.toList();
+}
+
+/// What a run of months comes to — the total the farm also asked to see.
+///
+/// Added up off the same months the page lists, so the foot of the slip
+/// cannot disagree with the lines above it.
+({num due, num paid, num left, num advanceOff, num inHand}) wageTotals(
+  List<WageMonth> months,
+) {
+  var due = 0 as num;
+  var paid = 0 as num;
+  var left = 0 as num;
+  var off = 0 as num;
+  for (final m in months) {
+    due += m.due;
+    paid += m.paid;
+    left += m.left;
+    off += m.advanceOff;
+  }
+  final hand = paid - off;
+  return (
+    due: due,
+    paid: paid,
+    left: left,
+    advanceOff: off,
+    inHand: hand > 0 ? hand : 0,
+  );
+}

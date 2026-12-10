@@ -2025,4 +2025,29 @@ const Map<String, String> urduScript = {
   'customers\' money, back when a contract ends · and %s more guaranteed for %s, which never came into the box':
       'گاہکوں کا پیسہ، معاہدہ ختم ہونے پر واپس · اور %s کی ذمہ داری %s کے لیے، '
       'جو نقد میں کبھی آیا ہی نہیں',
+
+  // ---- the salary slip, month by month ----
+  '%s due': '%s بنتا ہے',
+  '%s due · he was here part of the month, not the %s of a full one':
+      '%s بنتا ہے · وہ مہینے کے کچھ دن ہی تھا، پورے مہینے کے %s نہیں',
+  '%s more than the month was worth': 'مہینے سے %s زیادہ دیا گیا',
+  '%s of it is allowance': 'اس میں %s الاؤنس ہے',
+  '%s of it is allowance (%s)': 'اس میں %s الاؤنس ہے (%s)',
+  '%s paid · %s still owed': '%s دیا · %s باقی',
+  '%s paid · nothing owed': '%s دیا · کچھ باقی نہیں',
+  '%s · earned since joining': '%s · شروع سے اب تک بنا',
+  'Advances, loans and anything else — the whole ledger, not just his wage':
+      'ایڈوانس، قرض اور باقی سب — پورا کھاتا، صرف تنخواہ نہیں',
+  'Every entry on his name': 'اس کے نام کی ہر انٹری',
+  'Everything, from the day he started': 'سب کچھ، پہلے دن سے',
+  'Hide the months that are settled': 'جو مہینے پورے ہو گئے وہ چھپا دیں',
+  'In his hand': 'اس کے ہاتھ میں',
+  'Nothing on his wage yet.': 'اس کی تنخواہ پر ابھی کچھ نہیں۔',
+  'Nothing owed': 'کچھ باقی نہیں',
+  'Nothing paid against this month': 'اس مہینے کے لیے کچھ نہیں دیا',
+  'Of that, taken back off advances': 'اس میں سے ایڈوانس کی واپسی',
+  'Only the months that are short': 'صرف وہ مہینے جو کم ہیں',
+  'Taken back off his advance': 'اس کے ایڈوانس سے واپس لیا',
+  'entered by %s': '%s نے ڈالی',
+  'found by its date': 'تاریخ سے ڈھونڈا',
 };

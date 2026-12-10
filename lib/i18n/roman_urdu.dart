@@ -1878,4 +1878,29 @@ const Map<String, String> romanUrdu = {
   'Could not settle it. %s': 'Hisab barabar nahi kar saka. %s',
   'customers\' money, back when a contract ends · and %s more guaranteed for %s, which never came into the box':
       'customers ka paisa, contract khatam hone par wapas · aur %s ki zimedari %s ke liye, jo cash box mein kabhi aaya hi nahi',
+
+  // ---- the salary slip, month by month ----
+  '%s due': '%s banta hai',
+  '%s due · he was here part of the month, not the %s of a full one':
+      '%s banta hai · wo mahine ke kuch din hi tha, poore mahine ke %s nahi',
+  '%s more than the month was worth': 'mahine se %s zyada diya gaya',
+  '%s of it is allowance': 'is mein %s allowance hai',
+  '%s of it is allowance (%s)': 'is mein %s allowance hai (%s)',
+  '%s paid · %s still owed': '%s diya · %s baqi',
+  '%s paid · nothing owed': '%s diya · kuch baqi nahi',
+  '%s · earned since joining': '%s · shuru se ab tak bana',
+  'Advances, loans and anything else — the whole ledger, not just his wage':
+      'Advance, qarz aur baqi sab — poora khaata, sirf tankhwah nahi',
+  'Every entry on his name': 'Us ke naam ki har entry',
+  'Everything, from the day he started': 'Sab kuch, pehle din se',
+  'Hide the months that are settled': 'Jo mahine poore ho gaye wo chhupa dein',
+  'In his hand': 'Us ke haath mein',
+  'Nothing on his wage yet.': 'Us ki tankhwah par abhi kuch nahi.',
+  'Nothing owed': 'Kuch baqi nahi',
+  'Nothing paid against this month': 'Is mahine ke liye kuch nahi diya',
+  'Of that, taken back off advances': 'Us mein se advance ki wapsi',
+  'Only the months that are short': 'Sirf wo mahine jo kam hain',
+  'Taken back off his advance': 'Us ke advance se wapas liya',
+  'entered by %s': '%s ne daali',
+  'found by its date': 'tareekh se dhoonda',
 };

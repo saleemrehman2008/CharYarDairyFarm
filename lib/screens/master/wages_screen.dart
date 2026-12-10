@@ -14,7 +14,7 @@ import '../../state/session.dart';
 import '../../theme/tokens.dart';
 import '../../util/money.dart';
 import '../../widgets/app_shell.dart';
-import '../shared/statement_screen.dart';
+import 'salary_slip_screen.dart';
 import '../../widgets/investment_card.dart' show TotalRow;
 import '../../widgets/ui.dart';
 
@@ -145,7 +145,7 @@ class _CardState extends State<_Card> {
             ChangeNotifierProvider<FarmStore>.value(value: store),
             ChangeNotifierProvider<Session>.value(value: session),
           ],
-          child: StatementScreen(party: e.name, title: 'Salary slip'),
+          child: SalarySlipScreen(who: e),
         ),
       ),
     );
