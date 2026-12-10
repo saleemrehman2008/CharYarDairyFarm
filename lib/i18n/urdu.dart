@@ -2050,4 +2050,62 @@ const Map<String, String> urduScript = {
   'Taken back off his advance': 'اس کے ایڈوانس سے واپس لیا',
   'entered by %s': '%s نے ڈالی',
   'found by its date': 'تاریخ سے ڈھونڈا',
+
+  // ---- khaata bills ----
+  '%s L %s': '%s لیٹر %s',
+  '%s L ours': '%s L ہمارا',
+  '%s L this month': '%s L اس مہینے',
+  '%s bills not fully paid': '%s بل پورے ادا نہیں ہوئے',
+  '%s bills raised': '%s بل بن گئے',
+  '%s comes off his khaata, the sale comes off the farm\'s books, and the days it covered go back to waiting — free to be settled and billed again.':
+      '%s اس کے کھاتے سے نکل جائے گا، سیل فارم کی کتاب سے نکل جائے گی، اور '
+      'جو دن اس میں تھے وہ پھر انتظار میں چلے جائیں گے — دوبارہ ریٹ لگا کر '
+      'بل بنانے کے لیے آزاد۔',
+  '%s held · no cash moves': '%s رکھا ہوا · نقد کہیں نہیں جاتا',
+  '%s is fully paid': '%s کا پورا حساب ہو گیا',
+  '%s of %s\'s security is held and %s is owing on this bill. No cash moves: his security goes back and the same figure comes off what he owes.':
+      '%s، %s کی سیکیورٹی رکھی ہوئی ہے اور اس بل پر %s باقی ہے۔ نقد کہیں '
+      'نہیں جاتا: اس کی سیکیورٹی واپس ہو جاتی ہے اور اتنی ہی رقم اس کے '
+      'ذمے سے کم ہو جاتی ہے۔',
+  '%s of security taken off · %s still owing': 'سیکیورٹی سے %s کٹا · %s باقی',
+  '%s settled against his security': '%s کا حساب اس کی سیکیورٹی سے ہو گیا',
+  '%s taken · %s still owing': '%s لیا · %s باقی',
+  '%s\'s bill undone': '%s کا بل واپس ہو گیا',
+  'Amount taken (Rs)': 'کتنا لیا (Rs)',
+  'Bill': 'بل',
+  'Bills raise themselves: each customer as their last delivery of the month is marked, anyone missed at 11 that night, and again when the month is closed. Nobody has to remember — this button is only for sending them early.':
+      'بل خود بن جاتے ہیں: ہر گاہک کا اس کے مہینے کے آخری دن پر نشان لگتے '
+      'ہی، جو رہ جائے وہ رات گیارہ بجے، اور پھر جب مہینہ بند ہوتا ہے۔ کسی '
+      'کو یاد رکھنے کی ضرورت نہیں — یہ بٹن صرف جلدی بھیجنے کے لیے ہے۔',
+  'Carried over': 'پچھلا باقی',
+  'Continue': 'آگے بڑھیں',
+  'Could not raise the bills. %s': 'بل نہیں بن سکے۔ %s',
+  'Could not record it. %s': 'لکھا نہیں جا سکا۔ %s',
+  'Each khaata customer gets a bill for the milk taken this month, plus anything still owing from before. Running it again is safe — nothing gets billed twice.':
+      'ہر کھاتا گاہک کو اس مہینے کے لیے گئے دودھ کا بل ملتا ہے، اور پہلے کا '
+      'جو باقی ہے وہ بھی۔ دوبارہ چلانا محفوظ ہے — کوئی چیز دو بار بل نہیں '
+      'ہوتی۔',
+  'Every bill is settled.': 'ہر بل کا حساب ہو گیا ہے۔',
+  'No bills yet. A bill is raised from the days of milk that have gone out — and only once a rate has been agreed for them, in Settle days.':
+      'ابھی کوئی بل نہیں۔ بل ان دنوں کے دودھ سے بنتا ہے جو جا چکا ہے — اور '
+      'صرف جب ان کا ریٹ طے ہو جائے۔',
+  'No more than %s can come off this way.': 'اس طرح %s سے زیادہ نہیں کٹ سکتا۔',
+  'Nothing to bill yet.': 'ابھی بل بنانے کے لیے کچھ نہیں۔',
+  'Off the milk of %s — contract ended': '%s کے دودھ سے — معاہدہ ختم',
+  'Owing %s': '%s باقی ہے',
+  'Payment from %s': '%s سے وصولی',
+  'Raise %s bills': '%s کے بل بنائیں',
+  'Raise bills': 'بل بنائیں',
+  'Raise bills for %s?': '%s کے بل بنا دیں؟',
+  'Still owed to the farm': 'فارم کو ابھی ملنا ہے',
+  'Still owing': 'ابھی باقی',
+  'Take it off his security': 'اس کی سیکیورٹی سے کاٹ لیں',
+  'Take payment': 'پیسہ وصول کریں',
+  'Take the security off this bill': 'اس بل سے سیکیورٹی کاٹ لیں',
+  'Taking less than the full amount is fine — the rest stays on their khaata and shows on the next bill.':
+      'پوری رقم سے کم لینا ٹھیک ہے — باقی ان کے کھاتے میں رہ جاتا ہے اور '
+      'اگلے بل پر نظر آتا ہے۔',
+  'Undo %s\'s bill?': '%s کا بل واپس کریں؟',
+  'Undo the bill': 'بل واپس کریں',
+  'Undo this bill': 'یہ بل واپس کریں',
 };

@@ -1903,4 +1903,64 @@ const Map<String, String> romanUrdu = {
   'Taken back off his advance': 'Us ke advance se wapas liya',
   'entered by %s': '%s ne daali',
   'found by its date': 'tareekh se dhoonda',
+
+  // ---- khaata bills ----
+  '%s L %s': '%s L %s',
+  '%s L ours': '%s L hamara',
+  '%s L this month': '%s L is mahine',
+  '%s bills not fully paid': '%s bill poore ada nahi hue',
+  '%s bills raised': '%s bill ban gaye',
+  '%s comes off his khaata, the sale comes off the farm\'s books, and the days it covered go back to waiting — free to be settled and billed again.':
+      '%s us ke khaate se nikal jaega, sale farm ki kitab se nikal jaegi, aur '
+      'jo din is mein thay wo phir intezar mein chale jaenge — dobara rate '
+      'laga kar bill banane ke liye azaad.',
+  '%s held · no cash moves': '%s rakha hua · cash kahin nahi jata',
+  '%s is fully paid': '%s ka poora hisab ho gaya',
+  '%s of %s\'s security is held and %s is owing on this bill. No cash moves: his security goes back and the same figure comes off what he owes.':
+      '%s, %s ki security rakhi hui hai aur is bill par %s baqi hai. Cash '
+      'kahin nahi jata: us ki security wapas ho jati hai aur utni hi raqam '
+      'us ke zimme se kam ho jati hai.',
+  '%s of security taken off · %s still owing': 'security se %s kata · %s baqi',
+  '%s settled against his security': '%s ka hisab us ki security se ho gaya',
+  '%s taken · %s still owing': '%s liya · %s baqi',
+  '%s\'s bill undone': '%s ka bill wapas ho gaya',
+  'Amount taken (Rs)': 'Kitna liya (Rs)',
+  'Bill': 'Bill',
+  'Bills raise themselves: each customer as their last delivery of the month is marked, anyone missed at 11 that night, and again when the month is closed. Nobody has to remember — this button is only for sending them early.':
+      'Bill khud ban jate hain: har customer ka us ke mahine ke aakhri din '
+      'par nishan lagte hi, jo reh jaye wo raat 11 baje, aur phir jab mahina '
+      'band hota hai. Kisi ko yaad rakhne ki zaroorat nahi — ye button sirf '
+      'jaldi bhejne ke liye hai.',
+  'Carried over': 'Pichla baqi',
+  'Continue': 'Aage barhein',
+  'Could not raise the bills. %s': 'Bill nahi ban sake. %s',
+  'Could not record it. %s': 'Likha nahi ja saka. %s',
+  'Each khaata customer gets a bill for the milk taken this month, plus anything still owing from before. Running it again is safe — nothing gets billed twice.':
+      'Har khaata customer ko is mahine ke liye gaye doodh ka bill milta hai, '
+      'aur pehle ka jo baqi hai wo bhi. Dobara chalana mehfooz hai — koi '
+      'cheez do baar bill nahi hoti.',
+  'Every bill is settled.': 'Har bill ka hisab ho gaya hai.',
+  'No bills yet. A bill is raised from the days of milk that have gone out — and only once a rate has been agreed for them, in Settle days.':
+      'Abhi koi bill nahi. Bill un dinon ke doodh se banta hai jo ja chuka '
+      'hai — aur sirf jab un ka rate tay ho jaye, Settle days mein.',
+  'No more than %s can come off this way.':
+      'Is tarha %s se zyada nahi kat sakta.',
+  'Nothing to bill yet.': 'Abhi bill banane ke liye kuch nahi.',
+  'Off the milk of %s — contract ended': '%s ke doodh se — contract khatam',
+  'Owing %s': '%s baqi hai',
+  'Payment from %s': '%s se wasooli',
+  'Raise %s bills': '%s ke bill banayein',
+  'Raise bills': 'Bill banayein',
+  'Raise bills for %s?': '%s ke bill bana dein?',
+  'Still owed to the farm': 'Farm ko abhi milna hai',
+  'Still owing': 'Abhi baqi',
+  'Take it off his security': 'Us ki security se kaat lein',
+  'Take payment': 'Paisa wasool karein',
+  'Take the security off this bill': 'Is bill se security kaat lein',
+  'Taking less than the full amount is fine — the rest stays on their khaata and shows on the next bill.':
+      'Poori raqam se kam lena theek hai — baqi un ke khaate mein reh jata '
+      'hai aur agle bill par nazar aata hai.',
+  'Undo %s\'s bill?': '%s ka bill wapas karein?',
+  'Undo the bill': 'Bill wapas karein',
+  'Undo this bill': 'Ye bill wapas karein',
 };

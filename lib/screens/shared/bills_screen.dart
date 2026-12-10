@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../i18n/words.dart';
 import '../../models/models.dart';
 import '../../services/bill_repo.dart';
 import '../../services/txn_repo.dart';
@@ -36,15 +37,17 @@ class _BillsScreenState extends State<BillsScreen> {
   String get _khaataMonth => monthIdOf(DateTime.now());
 
   Future<void> _raiseAll() async {
+    final l = L.read(context);
     final store = context.read<RoundData>();
     final ok = await confirm(
       context,
-      title: 'Raise bills for ${monthName(_khaataMonth)}?',
-      body:
-          'Each khaata customer gets a bill for the milk taken this month, '
-          'plus anything still owing from before. Running it again is safe — '
-          'nothing gets billed twice.',
-      confirmLabel: 'Raise bills',
+      title: l.t2('Raise bills for %s?', monthName(_khaataMonth)),
+      body: l.t(
+        'Each khaata customer gets a bill for the milk taken this month, '
+        'plus anything still owing from before. Running it again is safe — '
+        'nothing gets billed twice.',
+      ),
+      confirmLabel: l.t('Raise bills'),
     );
     if (!ok || !mounted) return;
 
@@ -59,11 +62,15 @@ class _BillsScreenState extends State<BillsScreen> {
       if (mounted) {
         toast(
           context,
-          count == 0 ? 'Nothing to bill yet.' : '$count bills raised',
+          count == 0
+              ? l.t('Nothing to bill yet.')
+              : l.t2('%s bills raised', '$count'),
         );
       }
     } catch (e) {
-      if (mounted) toast(context, 'Could not raise the bills. $e');
+      if (mounted) {
+        toast(context, l.t2('Could not raise the bills. %s', '$e'));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -71,6 +78,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
     final store = context.watch<RoundData>();
     final isPartner = context.watch<Session>().role.isPartner;
     final bills = _onlyUnpaid ? store.unpaidBills : store.bills;
@@ -82,12 +90,12 @@ class _BillsScreenState extends State<BillsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Kicker('Still owed to the farm'),
+              Kicker(l.t('Still owed to the farm')),
               const SizedBox(height: 6),
               Text(rs(owed), style: T.num28),
               const SizedBox(height: 4),
               Text(
-                '${store.unpaidBills.length} bills not fully paid',
+                l.t2('%s bills not fully paid', '${store.unpaidBills.length}'),
                 style: T.meta,
               ),
               // Raising a bill is the farm's decision; staff collect against
@@ -95,16 +103,19 @@ class _BillsScreenState extends State<BillsScreen> {
               if (isPartner) ...[
                 const SizedBox(height: 14),
                 PrimaryButton(
-                  label: 'Raise ${monthShort(_khaataMonth)} bills',
+                  label: l.t2('Raise %s bills', monthShort(_khaataMonth)),
                   busy: _busy,
                   onPressed: store.khaataCustomers.isEmpty ? null : _raiseAll,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Bills raise themselves: each customer as their last '
-                  'delivery of the month is marked, anyone missed at 11 that '
-                  'night, and again when the month is closed. Nobody has to '
-                  'remember — this button is only for sending them early.',
+                  l.t(
+                    'Bills raise themselves: each customer as their last '
+                    'delivery of the month is marked, anyone missed at 11 '
+                    'that night, and again when the month is closed. Nobody '
+                    'has to remember — this button is only for sending them '
+                    'early.',
+                  ),
                   style: T.meta,
                 ),
               ],
@@ -116,7 +127,7 @@ class _BillsScreenState extends State<BillsScreen> {
         Segmented<bool>(
           value: _onlyUnpaid,
           compact: true,
-          options: const [(true, 'Unpaid'), (false, 'All')],
+          options: [(true, l.t('Unpaid')), (false, l.t('All'))],
           onChanged: (v) => setState(() => _onlyUnpaid = v),
         ),
         const SizedBox(height: T.pad),
@@ -124,10 +135,12 @@ class _BillsScreenState extends State<BillsScreen> {
         if (bills.isEmpty)
           EmptyNote(
             _onlyUnpaid
-                ? 'Every bill is settled.'
-                : 'No bills yet. A bill is raised from the days of milk '
-                      'that have gone out — and only once a rate has been '
-                      'agreed for them, in Settle days.',
+                ? l.t('Every bill is settled.')
+                : l.t(
+                    'No bills yet. A bill is raised from the days of milk '
+                    'that have gone out — and only once a rate has been '
+                    'agreed for them, in Settle days.',
+                  ),
           )
         else
           for (final b in bills) _BillCard(key: ValueKey(b.id), bill: b),
@@ -135,7 +148,7 @@ class _BillsScreenState extends State<BillsScreen> {
     );
 
     if (widget.asTab) return body;
-    return FarmScaffold(title: 'Khaata bills', showBack: true, body: body);
+    return FarmScaffold(title: l.t('Khaata bills'), showBack: true, body: body);
   }
 }
 
@@ -153,30 +166,36 @@ class _BillCardState extends State<_BillCard> {
 
   /// Taking the bill back, with the four things raising it did.
   Future<void> _undo() async {
+    final l = L.read(context);
     final b = widget.bill;
     final ok = await confirm(
       context,
-      title: 'Undo ${b.customerName}\'s bill?',
-      body:
-          '${rs(b.total)} comes off his khaata, the sale comes off the '
-          'farm\'s books, and the days it covered go back to waiting — '
-          'free to be settled and billed again.',
-      confirmLabel: 'Undo the bill',
+      title: l.t2('Undo %s\'s bill?', b.customerName),
+      body: l.t2(
+        '%s comes off his khaata, the sale comes off the farm\'s books, '
+        'and the days it covered go back to waiting — free to be settled '
+        'and billed again.',
+        rs(b.total),
+      ),
+      confirmLabel: l.t('Undo the bill'),
     );
     if (!ok || !mounted) return;
 
     setState(() => _busy = true);
     try {
       await BillRepo.undo(context.read<Session>().actor, b);
-      if (mounted) toast(context, '${b.customerName}\'s bill undone');
+      if (mounted) {
+        toast(context, l.t2('%s\'s bill undone', b.customerName));
+      }
     } catch (e) {
-      if (mounted) toast(context, 'Could not undo it. $e');
+      if (mounted) toast(context, l.t2('Could not undo it. %s', '$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _takePayment() async {
+    final l = L.read(context);
     final bill = widget.bill;
     final amount = await _askAmount(bill);
     if (amount == null || !mounted) return;
@@ -203,11 +222,11 @@ class _BillCardState extends State<_BillCard> {
       toast(
         context,
         left > 0
-            ? '${rs(amount)} taken · ${rs(left)} still owing'
-            : '${bill.customerName} is fully paid',
+            ? l.t3('%s taken · %s still owing', rs(amount), rs(left))
+            : l.t2('%s is fully paid', bill.customerName),
       );
     } catch (e) {
-      if (mounted) toast(context, 'Could not record it. $e');
+      if (mounted) toast(context, l.t2('Could not record it. %s', '$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -226,21 +245,26 @@ class _BillCardState extends State<_BillCard> {
   /// would read as a payment the buyer made, and he made none — and the
   /// security would still be sitting in the farm's books a year later.
   Future<void> _takeOffSecurity(num held) async {
+    final l = L.read(context);
     final bill = widget.bill;
     final most = held < bill.balance ? held : bill.balance;
 
     final amount = await askForMoney(
       context,
-      title: 'Take the security off this bill',
-      note:
-          '${rs(held)} of ${bill.customerName}\'s security is held and '
-          '${rs(bill.balance)} is owing on this bill. No cash moves: his '
-          'security goes back and the same figure comes off what he owes.',
+      title: l.t('Take the security off this bill'),
+      note: l.t4(
+        '%s of %s\'s security is held and %s is owing on this bill. No '
+        'cash moves: his security goes back and the same figure comes off '
+        'what he owes.',
+        rs(held),
+        bill.customerName,
+        rs(bill.balance),
+      ),
       starting: most,
     );
     if (amount == null || amount <= 0 || !mounted) return;
     if (amount > most) {
-      toast(context, 'No more than ${rs(most)} can come off this way.');
+      toast(context, l.t2('No more than %s can come off this way.', rs(most)));
       return;
     }
 
@@ -262,7 +286,10 @@ class _BillCardState extends State<_BillCard> {
         category: securityBackCategory,
         amount: amount,
         paid: true,
-        note: 'Off the milk of ${monthShort(bill.monthId)} — contract ended',
+        note: l.t2(
+          'Off the milk of %s — contract ended',
+          monthShort(bill.monthId),
+        ),
         payVia: PayVia.cash,
         date: DateTime.now(),
       );
@@ -280,11 +307,15 @@ class _BillCardState extends State<_BillCard> {
       toast(
         context,
         left > 0
-            ? '${rs(amount)} of security taken off · ${rs(left)} still owing'
-            : '${bill.customerName} settled against his security',
+            ? l.t3(
+                '%s of security taken off · %s still owing',
+                rs(amount),
+                rs(left),
+              )
+            : l.t2('%s settled against his security', bill.customerName),
       );
     } catch (e) {
-      if (mounted) toast(context, 'Could not record it. $e');
+      if (mounted) toast(context, l.t2('Could not record it. %s', '$e'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -292,6 +323,7 @@ class _BillCardState extends State<_BillCard> {
 
   /// Pre-filled with the full balance, because most people pay in full.
   Future<num?> _askAmount(Bill bill) {
+    final l = L.read(context);
     final controller = TextEditingController(text: '${bill.balance.round()}');
     num typed() => num.tryParse(controller.text.trim()) ?? 0;
 
@@ -310,12 +342,15 @@ class _BillCardState extends State<_BillCard> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Payment from ${bill.customerName}', style: T.screenTitle),
+              Text(
+                l.t2('Payment from %s', bill.customerName),
+                style: T.screenTitle,
+              ),
               const SizedBox(height: 4),
-              Text('Owing ${rs(bill.balance)}', style: T.meta),
+              Text(l.t2('Owing %s', rs(bill.balance)), style: T.meta),
               const SizedBox(height: T.pad),
               Field(
-                label: 'Amount taken (Rs)',
+                label: l.t('Amount taken (Rs)'),
                 controller: controller,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setSheetState(() {}),
@@ -323,14 +358,17 @@ class _BillCardState extends State<_BillCard> {
               const SizedBox(height: 6),
               Text(
                 typed() <= 0
-                    ? 'How much was handed over?'
-                    : 'Taking less than the full amount is fine — the rest '
-                          'stays on their khaata and shows on the next bill.',
+                    ? l.t('How much was handed over?')
+                    : l.t(
+                        'Taking less than the full amount is fine — the '
+                        'rest stays on their khaata and shows on the next '
+                        'bill.',
+                      ),
                 style: T.meta.copyWith(color: typed() <= 0 ? T.alert : T.n600),
               ),
               const SizedBox(height: 18),
               PrimaryButton(
-                label: 'Continue',
+                label: l.t('Continue'),
                 onPressed: typed() > 0
                     ? () => Navigator.pop(sheetContext, typed())
                     : null,
@@ -345,6 +383,7 @@ class _BillCardState extends State<_BillCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l = L.of(context);
     final b = widget.bill;
 
     // Read off the bill, not off the switch: a bill raised while the other
@@ -372,7 +411,7 @@ class _BillCardState extends State<_BillCard> {
                   ),
                 ),
                 Tag(
-                  b.statusLabel,
+                  l.t(b.statusLabel),
                   tone: b.isSettled
                       ? TagTone.good
                       : b.isPartPaid
@@ -393,30 +432,34 @@ class _BillCardState extends State<_BillCard> {
             // above are for the two farms to settle between themselves.
             if (b.shared) ...[
               _Line(
-                label: '${qty(b.ourLitres)} L ours',
+                label: l.t2('%s L ours', qty(b.ourLitres)),
                 value: rs(b.ourAmount),
               ),
               _Line(
-                label: '${qty(b.otherLitres)} L $otherName',
+                label: l.t3('%s L %s', qty(b.otherLitres), otherName),
                 value: rs(b.otherAmount),
               ),
             ],
             _Line(
-              label: '${qty(b.litres)} L this month',
+              label: l.t2('%s L this month', qty(b.litres)),
               value: rs(b.thisMonth),
               strong: b.shared,
             ),
             if (b.previousBalance > 0)
-              _Line(label: 'Carried over', value: rs(b.previousBalance)),
+              _Line(label: l.t('Carried over'), value: rs(b.previousBalance)),
             const Divider(height: 16),
-            _Line(label: 'Bill', value: rs(b.total), strong: true),
-            if (b.paid > 0) _Line(label: 'Paid', value: rs(b.paid)),
+            _Line(label: l.t('Bill'), value: rs(b.total), strong: true),
+            if (b.paid > 0) _Line(label: l.t('Paid'), value: rs(b.paid)),
             if (!b.isSettled)
-              _Line(label: 'Still owing', value: rs(b.balance), strong: true),
+              _Line(
+                label: l.t('Still owing'),
+                value: rs(b.balance),
+                strong: true,
+              ),
             if (!b.isSettled) ...[
               const SizedBox(height: 12),
               GhostButton(
-                label: 'Take payment',
+                label: l.t('Take payment'),
                 icon: Icons.payments_outlined,
                 onPressed: _busy ? null : _takePayment,
               ),
@@ -426,12 +469,12 @@ class _BillCardState extends State<_BillCard> {
               if (held > 0) ...[
                 const SizedBox(height: 8),
                 GhostButton(
-                  label: 'Take it off his security',
+                  label: l.t('Take it off his security'),
                   icon: Icons.lock_open_outlined,
                   onPressed: _busy ? null : () => _takeOffSecurity(held),
                 ),
                 const SizedBox(height: 4),
-                Text('${rs(held)} held · no cash moves', style: T.meta),
+                Text(l.t2('%s held · no cash moves', rs(held)), style: T.meta),
               ],
             ],
 
@@ -447,7 +490,7 @@ class _BillCardState extends State<_BillCard> {
                 context.watch<Session>().role == Role.master) ...[
               const SizedBox(height: 8),
               GhostButton(
-                label: 'Undo this bill',
+                label: l.t('Undo this bill'),
                 icon: Icons.undo,
                 danger: true,
                 compact: true,
