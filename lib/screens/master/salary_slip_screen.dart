@@ -11,6 +11,7 @@ import '../../util/money.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/ui.dart';
 import '../shared/statement_screen.dart';
+import 'wage_change_sheet.dart';
 
 /// One man's wage, a month at a time.
 ///
@@ -136,9 +137,42 @@ class _SalarySlipScreenState extends State<SalarySlipScreen> {
                   ),
                   meta: true,
                 ),
+
+                // Every time his pay changed, with the day it changed
+                // from. Kept on the page because a figure that moves is
+                // the figure somebody will come back and argue about,
+                // and the months above are worked out at these and not
+                // at the one above them.
+                if (e.changesInOrder.isNotEmpty) ...[
+                  const Divider(height: 18),
+                  for (final w in e.changesInOrder)
+                    _Line(
+                      label: w.why.trim().isEmpty
+                          ? l.t2('From %s', fmtDateFull(w.from))
+                          : l.t3(
+                              'From %s — %s',
+                              fmtDateFull(w.from),
+                              w.why.trim(),
+                            ),
+                      value: rs(w.monthly),
+                      meta: true,
+                    ),
+                ],
               ],
             ),
           ),
+
+          // Writing a change down, from this page rather than from his
+          // record. It belongs beside the months it moves.
+          if (context.watch<Session>().canWrite) ...[
+            const SizedBox(height: 10),
+            GhostButton(
+              label: l.t('His pay changed'),
+              icon: Icons.trending_up,
+              compact: true,
+              onPressed: () => showWageChange(context, e),
+            ),
+          ],
 
           // The months that are short, named. The farm reads this page to
           // find them, so the page says which they are rather than making

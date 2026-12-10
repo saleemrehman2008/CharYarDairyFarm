@@ -2133,4 +2133,24 @@ const Map<String, String> urduScript = {
   'Stopped after %s lines. %s. Nothing already written was touched — run it again and it will carry on from there.':
       '%s سطروں کے بعد رُک گیا۔ %s۔ جو لکھی جا چکی تھیں اُنہیں ہاتھ نہیں لگا '
       '— دوبارہ چلائیں تو وہیں سے آگے چلے گا۔',
+
+  // تنخواہ بدلنے کا ریکارڈ۔
+  'His pay changed': 'اُس کی تنخواہ بدلی',
+  '%s — what he is on now stays on the months he has already worked. Only the days from the date below are on the new figure.':
+      '%s — ابھی جو تنخواہ ہے وہ اُن مہینوں پر ویسی ہی رہے گی جو وہ کام کر چکا '
+      'ہے۔ صرف نیچے والی تاریخ سے آگے کے دن نئی تنخواہ پر ہوں گے۔',
+  'Give the day his month begins and the whole of that month is on the new wage. Give a day inside one and the month is split: the old rate for the days before it, the new rate for the days after.':
+      'جس دن اُس کا مہینہ شروع ہوتا ہے وہ تاریخ دیں تو پورا مہینہ نئی تنخواہ '
+      'پر۔ مہینے کے بیچ کا دن دیں تو مہینہ بٹ جائے گا: اُس سے پہلے کے دن '
+      'پرانے ریٹ پر، بعد کے دن نئے پر۔',
+  'Basic (Rs)': 'بنیادی (روپے)',
+  'From %s: %s a month, was %s': '%s سے: %s ماہانہ، پہلے %s تھا',
+  'That is what he is already on.': 'وہ تو ابھی بھی وہی ہے۔',
+  'Why (not required)': 'کیوں (ضروری نہیں)',
+  'what the farm said at the time': 'اُس وقت فارم نے کیا کہا تھا',
+  'Write the change down': 'تبدیلی لکھ دیں',
+  '%s is on %s from %s. Nothing before that day moves.':
+      '%s اب %s پر ہے، %s سے۔ اُس دن سے پہلے کچھ نہیں ہلتا۔',
+  'From %s': '%s سے',
+  'From %s — %s': '%s سے — %s',
 };

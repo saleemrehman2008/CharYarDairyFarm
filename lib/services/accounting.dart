@@ -2597,7 +2597,7 @@ List<WageMonth> wageMonthsFor(
           from: from,
           to: to,
           due: due,
-          fullMonth: who.monthly,
+          fullMonth: who.monthlyOn(from),
           advanceOff: mine.fold<num>(0, (a, t) => a + (tookBack[t.id] ?? 0)),
           parts: parts,
         ),

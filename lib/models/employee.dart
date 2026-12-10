@@ -27,6 +27,7 @@ class Employee {
     required this.joinedOn,
     this.leftOn,
     this.note = '',
+    this.wageChanges = const [],
     required this.createdAt,
   });
 
@@ -79,10 +80,61 @@ class Employee {
   final DateTime? leftOn;
 
   final String note;
+
+  /// Every time his wage changed, and the day it changed from.
+  ///
+  /// Empty for almost everybody, and then nothing below behaves any
+  /// differently — [basic] and [allowance] are the wage and always were.
+  ///
+  /// It exists because without it a raise rewrites history. The wage on
+  /// the record is the wage every past month is worked out at, so the day
+  /// a man's pay goes up, every month he already worked goes up with it,
+  /// and months that were settled and agreed turn into months he is owed
+  /// arrears on. Nobody raises a man's pay meaning to reopen the year
+  /// behind him.
+  ///
+  /// It happened on this farm in its first two months. Rafiq's first
+  /// cycle was agreed at 28,470 and paid in full; his wage then went to
+  /// 30,000. The app read 30,000 back over the settled cycle and made the
+  /// farm 1,530 short on a month both sides had shaken hands on.
+  final List<WageFrom> wageChanges;
+
   final DateTime createdAt;
 
   /// What a full month comes to.
   num get monthly => basic + allowance;
+
+  /// What he was on, on a given day.
+  ///
+  /// The latest change dated on or before that day, or the wage on the
+  /// record when none is. A change dated after the day does not reach
+  /// back for it, which is the whole point of keeping them.
+  WageFrom wageOn(DateTime day) {
+    final d = _day(day);
+    WageFrom? best;
+    for (final w in wageChanges) {
+      final from = _day(w.from);
+      if (from.isAfter(d)) continue;
+      if (best == null || from.isAfter(_day(best.from))) best = w;
+    }
+    return best ?? WageFrom(from: joinedOn, basic: basic, allowance: allowance);
+  }
+
+  /// His monthly wage on a day, allowance counted in.
+  num monthlyOn(DateTime day) => wageOn(day).monthly;
+
+  /// A day's worth of it, at the rate in force that day.
+  num aDayOn(DateTime day) => monthlyOn(day) / 30;
+
+  /// The days his wage changed, earliest first, ignoring any dated
+  /// before he started — a change he was not here for changes nothing.
+  List<WageFrom> get changesInOrder {
+    final out = [
+      for (final w in wageChanges)
+        if (!_day(w.from).isBefore(_day(joinedOn))) w,
+    ]..sort((a, b) => a.from.compareTo(b.from));
+    return out;
+  }
 
   /// What one day of his is worth.
   ///
@@ -186,13 +238,35 @@ class Employee {
 
       // A whole month pays the whole wage whatever its length; a part of
       // one is counted a day at a time at the flat rate.
+      //
+      // Which wage, where it changed partway through the month, is the
+      // one question here. A month he started and finished on the same
+      // wage is paid that wage whole, exactly as it always was. A month
+      // his pay changed inside is paid day by day on each side of the
+      // change — the only split that pays him the old rate for the days
+      // he worked at it and the new rate for the days he worked at that.
       final len = monthEnd.day;
-      whole += on >= len ? monthly : aDay * on;
+      final changed = changesInOrder.any(
+        (w) => !_day(w.from).isAfter(_day(b)) && _day(w.from).isAfter(_day(a)),
+      );
+      if (!changed) {
+        whole += on >= len ? monthlyOn(a) : aDayOn(a) * on;
+        continue;
+      }
+      for (
+        var d = _day(a);
+        !d.isAfter(_day(b));
+        d = DateTime(d.year, d.month, d.day + 1)
+      ) {
+        if (daysOnIn(d, d) > 0) whole += aDayOn(d);
+      }
     }
     if (whole <= 0) return 0;
 
-    // Leave comes off at the same flat rate the days are paid at.
-    final cut = daysOff > 0 ? aDay * daysOff : 0;
+    // Leave comes off at the same flat rate the days are paid at — at the
+    // rate the window ends on, since that is the pay the leave was taken
+    // against.
+    final cut = daysOff > 0 ? aDayOn(to) * daysOff : 0;
     final left = whole - cut;
     return left <= 0 ? 0 : left.round();
   }
@@ -252,12 +326,46 @@ class Employee {
     for (var guard = 0; guard < 600; guard++) {
       final next = _nextCycle(cursor);
       final last = next.subtract(const Duration(days: 1));
+      final stop = last.isAfter(end) ? end : last;
+
+      // Which wage this cycle was earned at.
+      //
+      // The wage he was on when the cycle began, unless it changed part
+      // way through — then day by day on each side of the change. A raise
+      // dated to the start of a cycle, which is how a farm gives one,
+      // takes the whole of that cycle and leaves every cycle behind it
+      // exactly as it was settled.
+      final moved = changesInOrder.any(
+        (w) => !_day(w.from).isAfter(stop) && _day(w.from).isAfter(cursor),
+      );
+
       if (!last.isAfter(end)) {
-        earned += monthly;
+        if (moved) {
+          for (
+            var d = cursor;
+            !d.isAfter(last);
+            d = DateTime(d.year, d.month, d.day + 1)
+          ) {
+            earned += aDayOn(d);
+          }
+        } else {
+          earned += monthlyOn(cursor);
+        }
         cursor = next;
         continue;
       }
-      earned += aDay * (end.difference(cursor).inDays + 1);
+
+      if (moved) {
+        for (
+          var d = cursor;
+          !d.isAfter(end);
+          d = DateTime(d.year, d.month, d.day + 1)
+        ) {
+          earned += aDayOn(d);
+        }
+      } else {
+        earned += aDayOn(cursor) * (end.difference(cursor).inDays + 1);
+      }
       break;
     }
     return earned.round();
@@ -311,6 +419,7 @@ class Employee {
     'joinedOn': Timestamp.fromDate(joinedOn),
     'leftOn': leftOn == null ? null : Timestamp.fromDate(leftOn!),
     'note': note,
+    'wageChanges': [for (final w in wageChanges) w.toMap()],
   };
 
   factory Employee.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -327,6 +436,10 @@ class Employee {
       joinedOn: dtOr(m['joinedOn']),
       leftOn: dt(m['leftOn']),
       note: s(m['note']),
+      wageChanges: [
+        for (final w in (m['wageChanges'] as List<dynamic>? ?? const []))
+          if (w is Map) WageFrom.fromMap(Map<String, dynamic>.from(w)),
+      ],
       createdAt: dtOr(m['createdAt']),
     );
   }
@@ -343,6 +456,7 @@ class Employee {
     DateTime? leftOn,
     bool clearLeft = false,
     String? note,
+    List<WageFrom>? wageChanges,
   }) => Employee(
     id: id,
     name: name ?? this.name,
@@ -355,6 +469,7 @@ class Employee {
     joinedOn: joinedOn ?? this.joinedOn,
     leftOn: clearLeft ? null : (leftOn ?? this.leftOn),
     note: note ?? this.note,
+    wageChanges: wageChanges ?? this.wageChanges,
     createdAt: createdAt,
   );
 }
@@ -485,3 +600,59 @@ List<Employee> onTheBooks(List<Employee> all) {
 /// What the farm is committed to in wages every month.
 num monthlyWageBill(List<Employee> all) =>
     all.where((e) => e.isWorking).fold<num>(0, (a, e) => a + e.monthly);
+
+/// A wage, and the day it started applying from.
+///
+/// Written down rather than typed over, because the old figure is what
+/// every month before the change was earned at and agreed on. A record
+/// that keeps only the current wage cannot answer what a man was owed
+/// last March, and a farm that cannot answer that has to take somebody's
+/// word for it.
+class WageFrom {
+  const WageFrom({
+    required this.from,
+    required this.basic,
+    this.allowance = 0,
+    this.why = '',
+  });
+
+  /// The first day this wage applies to. Days before it belong to
+  /// whatever he was on then.
+  final DateTime from;
+
+  final num basic;
+  final num allowance;
+
+  /// What the farm said about it at the time.
+  final String why;
+
+  num get monthly => basic + allowance;
+
+  Map<String, dynamic> toMap() => {
+    'from': Timestamp.fromDate(from),
+    'basic': basic,
+    'allowance': allowance,
+    'why': why,
+  };
+
+  factory WageFrom.fromMap(Map<String, dynamic> m) => WageFrom(
+    from: dtOr(m['from']),
+    basic: n(m['basic']),
+    allowance: n(m['allowance']),
+    why: s(m['why']),
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is WageFrom &&
+      other.from == from &&
+      other.basic == basic &&
+      other.allowance == allowance &&
+      other.why == why;
+
+  @override
+  int get hashCode => Object.hash(from, basic, allowance, why);
+
+  @override
+  String toString() => 'WageFrom($from, $basic + $allowance)';
+}

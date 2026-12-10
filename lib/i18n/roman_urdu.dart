@@ -1989,4 +1989,25 @@ const Map<String, String> romanUrdu = {
   'Stopped after %s lines. %s. Nothing already written was touched — run it again and it will carry on from there.':
       '%s lines ke baad ruk gaya. %s. Jo likh chuki thin un ko haath nahi '
       'laga — dobara chalayen to wahin se age chalega.',
+
+  // Tankhwah badalne ka record.
+  'His pay changed': 'Us ki tankhwah badli',
+  '%s — what he is on now stays on the months he has already worked. Only the days from the date below are on the new figure.':
+      '%s — abhi jo tankhwah hai wo un mahinon par waisi hi rahegi jo wo kaam '
+      'kar chuka hai. Sirf neeche wali tareekh se agay ke din nayi tankhwah '
+      'par honge.',
+  'Give the day his month begins and the whole of that month is on the new wage. Give a day inside one and the month is split: the old rate for the days before it, the new rate for the days after.':
+      'Jis din us ka mahina shuru hota hai wo tareekh dein to poora mahina nayi '
+      'tankhwah par. Mahine ke beech ka din dein to mahina bant jayega: us '
+      'se pehle ke din purane rate par, baad ke din naye par.',
+  'Basic (Rs)': 'Basic (Rs)',
+  'From %s: %s a month, was %s': '%s se: %s mahana, pehle %s tha',
+  'That is what he is already on.': 'Wo to abhi bhi wohi hai.',
+  'Why (not required)': 'Kyun (zaroori nahi)',
+  'what the farm said at the time': 'us waqt farm ne kya kaha tha',
+  'Write the change down': 'Tabdeeli likh do',
+  '%s is on %s from %s. Nothing before that day moves.':
+      '%s ab %s par hai, %s se. Us din se pehle kuch nahi hilta.',
+  'From %s': '%s se',
+  'From %s — %s': '%s se — %s',
 };

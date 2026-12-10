@@ -159,6 +159,90 @@ class EmployeeRepo {
   /// The record stays. He was paid for the months he worked and those
   /// payments sit in months that are closed; taking the record away would
   /// leave those figures pointing at nobody.
+  /// His pay changed, from a day.
+  ///
+  /// Written beside the old figure rather than over it. The wage on the
+  /// record is what every past month is worked out at, so typing a raise
+  /// straight into it raises every month he already worked and settled —
+  /// months both sides shook hands on turn into arrears nobody agreed. It
+  /// happened here: Rafiq's first cycle was closed at 28,470 and paid in
+  /// full, his wage went to 30,000, and the app made the farm 1,530 short
+  /// on a month that was finished.
+  ///
+  /// [from] is the first day the new wage covers. Given the day a cycle of
+  /// his begins — which is how a farm gives a raise — the whole of that
+  /// cycle is on the new wage and every cycle behind it is untouched.
+  static Future<void> wageChanged(
+    Actor actor,
+    Employee who, {
+    required DateTime from,
+    required num basic,
+    num allowance = 0,
+    String why = '',
+  }) async {
+    if (basic < 0 || allowance < 0) {
+      throw StateError('A wage cannot be less than nothing.');
+    }
+    if (basic + allowance <= 0) {
+      throw StateError('A wage of nothing is not a wage.');
+    }
+    if (from.isBefore(who.joinedOn)) {
+      throw StateError('He was not here then.');
+    }
+
+    // One change a day. Two dated the same morning would leave the books
+    // unable to say which of them the day was earned at, and the answer
+    // would come down to the order they happened to be written in.
+    final clash = who.wageChanges.any((w) => _sameDay(w.from, from));
+    if (clash) {
+      throw StateError('His wage already changes on that day.');
+    }
+
+    final next = [
+      ...who.wageChanges,
+      WageFrom(from: from, basic: basic, allowance: allowance, why: why),
+    ]..sort((a, b) => a.from.compareTo(b.from));
+
+    await Db.employees.doc(who.id).update({
+      'wageChanges': [for (final w in next) w.toMap()],
+    });
+    await Log.write(
+      actor,
+      LogKind.settings,
+      '${who.name}: wage ${who.monthlyOn(from).round()} -> '
+      '${(basic + allowance).round()} from ${from.toIso8601String()}'
+      '${why.isEmpty ? '' : ' — $why'}',
+      refType: 'employee',
+      refId: who.id,
+    );
+  }
+
+  /// Takes a wage change back off, by the day it was dated from.
+  ///
+  /// Typed wrong, it is a figure that moves a settled month, so it has to
+  /// come off as cleanly as it went on.
+  static Future<void> wageChangeOff(
+    Actor actor,
+    Employee who, {
+    required DateTime from,
+  }) async {
+    final left = [
+      for (final w in who.wageChanges)
+        if (!_sameDay(w.from, from)) w,
+    ];
+    if (left.length == who.wageChanges.length) return;
+    await Db.employees.doc(who.id).update({
+      'wageChanges': [for (final w in left) w.toMap()],
+    });
+    await Log.write(
+      actor,
+      LogKind.settings,
+      '${who.name}: wage change of ${from.toIso8601String()} taken off',
+      refType: 'employee',
+      refId: who.id,
+    );
+  }
+
   static Future<void> left(Actor actor, Employee who, {DateTime? on}) async {
     final day = on ?? DateTime.now();
     await Db.employees.doc(who.id).update({'leftOn': Timestamp.fromDate(day)});
