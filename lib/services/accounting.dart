@@ -2488,6 +2488,7 @@ class WageMonth {
     required this.fullMonth,
     required this.advanceOff,
     required this.parts,
+    this.running = false,
   });
 
   /// '2026-11' — the same mark the entries themselves carry.
@@ -2515,8 +2516,19 @@ class WageMonth {
   /// shortfall nobody owes.
   final num fullMonth;
 
+  /// True when the month is still running — today falls inside it.
+  ///
+  /// Counted to today and not to the last of the month, because a page
+  /// that charges a whole December on the tenth says the farm owes money
+  /// nobody has worked for yet, and the figure it is short by is the one
+  /// figure on this page that has to be right.
+  final bool running;
+
   /// True when he was only here for part of this month.
-  bool get partMonth => due > 0 && due < fullMonth;
+  ///
+  /// A month still running is short for a reason of its own and is not
+  /// this: nobody joined or left, the days simply have not happened.
+  bool get partMonth => due > 0 && due < fullMonth && !running;
 
   /// What this month's wages took back off an advance already drawn.
   final num advanceOff;
@@ -2612,7 +2624,25 @@ List<WageMonth> wageMonthsFor(
   // should not be the thing that hangs the phone if a date goes wrong.
   for (var guard = 0; guard < 600 && !cursor.isAfter(last); guard++) {
     final from = cursor;
-    final to = DateTime(cursor.year, cursor.month + 1, 0);
+    final monthEnd = DateTime(cursor.year, cursor.month + 1, 0);
+    // The month that has not finished is counted to today.
+    //
+    // Charged to the last of the month it would say, on the tenth of
+    // December, that the farm is twenty-eight thousand short on a month
+    // three weeks of which has not happened. The farm reads this page to
+    // find what it owes; a figure it cannot owe yet is worse than no
+    // figure at all.
+    final running =
+        !monthEnd.isBefore(DateTime(upTo.year, upTo.month, upTo.day)) &&
+        !from.isAfter(upTo);
+    // Only what he has earned is capped. The month itself still runs to
+    // its last day — it is the window the salary form asks on, and a
+    // payment dated later this month belongs to this month whatever today
+    // happens to be.
+    final to = monthEnd;
+    final earnedTo = running
+        ? DateTime(upTo.year, upTo.month, upTo.day)
+        : monthEnd;
     final k = '${from.year}-${from.month.toString().padLeft(2, '0')}';
 
     final mine = wages.where(
@@ -2634,7 +2664,7 @@ List<WageMonth> wageMonthsFor(
         ),
     ];
 
-    final due = who.payForWindow(from: from, to: to);
+    final due = who.payForWindow(from: from, to: earnedTo);
     if (due > 0 || parts.isNotEmpty) {
       out.add(
         WageMonth(
@@ -2645,6 +2675,7 @@ List<WageMonth> wageMonthsFor(
           fullMonth: who.monthlyOn(from),
           advanceOff: mine.fold<num>(0, (a, t) => a + (tookBack[t.id] ?? 0)),
           parts: parts,
+          running: running,
         ),
       );
     }

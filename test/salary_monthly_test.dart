@@ -248,7 +248,10 @@ void main() {
 
   group('the allowance is part of the month', () {
     final who = man(basic: 24000, allowance: 3000);
-    final months = wageMonthsFor(const [], who, upTo: DateTime(2026, 11, 10));
+    // Read in December, so November is a month that has finished. A month
+    // still running is counted to today and would be short for that
+    // reason alone.
+    final months = wageMonthsFor(const [], who, upTo: DateTime(2026, 12, 10));
 
     test('a month is worth the wage and the allowance together', () {
       expect(monthOf(months, '2026-11').due, 27000);
@@ -390,13 +393,15 @@ void main() {
     final sum = wageTotals(months);
 
     test('it adds up the same months the page lists', () {
-      expect(sum.due, 24000 * 3);
+      // October and November whole, and ten days of a December that has
+      // not finished — 24,000 + 24,000 + 8,000.
+      expect(sum.due, 56000);
       expect(sum.paid, 34000);
     });
 
     test('what is still owed is the shortfalls added up', () {
-      // November short 14,000 and December untouched at 24,000.
-      expect(sum.left, 38000);
+      // November short 14,000 and ten days of December untouched at 8,000.
+      expect(sum.left, 22000);
     });
 
     test('a month overpaid does not pay off another month', () {
@@ -409,7 +414,7 @@ void main() {
           upTo: DateTime(2026, 12, 10),
         ),
       );
-      expect(over.left, 48000);
+      expect(over.left, 32000);
     });
   });
 
@@ -452,6 +457,55 @@ void main() {
           to: DateTime(2026, 10, 31),
         ),
       );
+    });
+  });
+
+  // The month nobody has finished working yet.
+  //
+  // The farm read the slip on the tenth of December and it said the whole
+  // of December was due and the farm was 18,470 short on it. Three weeks
+  // of that month had not happened. The page exists to say what is owed,
+  // and a figure that cannot be owed yet is the one thing it must not say.
+  group('the month that is still running', () {
+    final months = wageMonthsFor(const [], man(), upTo: DateTime(2026, 12, 10));
+    final dec = monthOf(months, '2026-12');
+
+    test('it is counted to today, not to the last of the month', () {
+      // 24,000 a month is 800 a day, and ten days of it have happened.
+      expect(dec.due, 8000);
+      expect(dec.running, isTrue);
+    });
+
+    test('and it still knows what a whole one is worth', () {
+      expect(dec.fullMonth, 24000);
+    });
+
+    test('it is not called a part month — nobody joined or left', () {
+      // A part month is a man who was here for some of it. This is a
+      // month the calendar has not finished, which is a different thing
+      // and reads differently on the page.
+      expect(dec.partMonth, isFalse);
+    });
+
+    test('a month that has finished is whole, running or not', () {
+      expect(monthOf(months, '2026-11').due, 24000);
+      expect(monthOf(months, '2026-11').running, isFalse);
+    });
+
+    test('on the last day of the month it is the whole month', () {
+      final end = wageMonthsFor(const [], man(), upTo: DateTime(2026, 12, 31));
+      expect(monthOf(end, '2026-12').due, 24000);
+    });
+
+    test('a payment dated later this month still lands in it', () {
+      // The month runs to its last day whatever today is — only what he
+      // has earned is capped.
+      final paid = wageMonthsFor(
+        [wage(DateTime(2026, 12, 28), 5000)],
+        man(),
+        upTo: DateTime(2026, 12, 10),
+      );
+      expect(monthOf(paid, '2026-12').paid, 5000);
     });
   });
 }

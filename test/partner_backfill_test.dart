@@ -29,15 +29,20 @@ void main() {
   final all = sheetLines;
 
   group('what the Sheet holds', () {
-    test('sixty-five lines, and that is the whole of it', () {
-      expect(all.length, 65);
+    test('a hundred and twenty-five lines, and that is the whole of it', () {
+      expect(all.length, 125);
     });
 
-    test('his milk comes to 9,23,200 over sixty-one days', () {
-      final milk = all.where((l) => l.reason == FarmReason.milkMoney);
-      expect(milk.length, 61);
-      expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
-    });
+    test(
+      'his milk comes to 9,23,200 over a hundred and twenty-one milkings',
+      () {
+        // One line a milking, not a day: the sheet keeps his morning and his
+        // evening apart and the farm reads it that way.
+        final milk = all.where((l) => l.reason == FarmReason.milkMoney);
+        expect(milk.length, 121);
+        expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
+      },
+    );
 
     test('and every rupee of it is money the farm owes him', () {
       expect(
@@ -118,7 +123,7 @@ void main() {
     final plan = planBackfill(all, const []);
 
     test('every line goes in', () {
-      expect(plan.toWrite.length, 65);
+      expect(plan.toWrite.length, 125);
       expect(plan.alreadyThere, isEmpty);
       expect(plan.nothingToDo, isFalse);
     });
@@ -138,7 +143,7 @@ void main() {
       final again = planBackfill(sheetLines, written);
       expect(again.toWrite, isEmpty);
       expect(again.nothingToDo, isTrue);
-      expect(again.alreadyThere.length, 65);
+      expect(again.alreadyThere.length, 125);
     });
 
     test('a run that stopped half way carries on from where it stopped', () {
@@ -146,7 +151,7 @@ void main() {
         for (final l in sheetLines.take(30)) on(l.date, l.side, l.amount),
       ];
       final rest = planBackfill(sheetLines, half);
-      expect(rest.toWrite.length, 35);
+      expect(rest.toWrite.length, 95);
       expect(rest.alreadyThere.length, 30);
     });
   });
@@ -259,6 +264,69 @@ void main() {
     test('and the 7 lakh the farm has to type takes it to 1,33,500', () {
       final plan = planBackfill(all, const []);
       expect(plan.owedHim - plan.owedUs - 400000 - 300000, 133500);
+    });
+  });
+
+  // One line a milking, which is how the sheet keeps it and how the farm
+  // reads it: "daily ki do entry hain na, tm ne daily ki ek kr di hy".
+  //
+  // Added together into one line a day the figures still come out right,
+  // and that is exactly the trap: a total he cannot find in his own book
+  // is a total he has to take somebody's word for, which is the one thing
+  // these books exist to stop.
+  group('his morning and his evening stay apart', () {
+    final milk = all.where((l) => l.reason == FarmReason.milkMoney).toList();
+
+    test('every milk line says which milking it was', () {
+      for (final l in milk) {
+        expect(
+          l.note.contains('morning') || l.note.contains('evening'),
+          isTrue,
+          reason: '${l.date} ${l.note}',
+        );
+      }
+    });
+
+    test('both milkings are there, not just the one', () {
+      expect(milk.where((l) => l.note.contains('morning')), isNotEmpty);
+      expect(milk.where((l) => l.note.contains('evening')), isNotEmpty);
+    });
+
+    test('a day with both comes through as two lines, not one', () {
+      // 9 October, Babar Dero: 23 L in the morning and 18 in the evening.
+      final day = milk.where(
+        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+      );
+      expect(day.length, 2);
+      expect(day.map((l) => l.amount).toList()..sort(), [3600, 4600]);
+    });
+
+    test('and the two of them add back to what the day was worth', () {
+      final day = milk.where(
+        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+      );
+      expect(day.fold<num>(0, (a, l) => a + l.amount), 8200);
+    });
+
+    test('splitting them changed no total — the sheet still says 9,23,200', () {
+      // The whole point of a split: more lines, same money. If this moves,
+      // the split has invented or lost milk.
+      expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
+    });
+
+    test('a milking with none of his milk is not a line at all', () {
+      expect(milk.any((l) => l.amount <= 0), isFalse);
+    });
+
+    test('two lines on one day are both written, never matched as one', () {
+      final day = milk
+          .where(
+            (l) =>
+                l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+          )
+          .toList();
+      final plan = planBackfill(day, const []);
+      expect(plan.toWrite.length, 2);
     });
   });
 }

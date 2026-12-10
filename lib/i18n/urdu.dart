@@ -2179,4 +2179,8 @@ const Map<String, String> urduScript = {
   'Taken off': 'ہٹا دی',
   'Dated wrong? Tap the line to take it off.':
       'تاریخ غلط لگ گئی؟ لائن پر دبا کر ہٹا دیں۔',
+
+  // A month that has not finished yet
+  '%s so far · the month is not finished, a whole one is %s':
+      '%s اب تک · مہینہ ابھی پورا نہیں ہوا، پورے کا %s بنتا ہے',
 };

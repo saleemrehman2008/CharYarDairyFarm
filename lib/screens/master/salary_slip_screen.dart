@@ -428,7 +428,13 @@ class _MonthCard extends StatelessWidget {
           // says so, because a figure short of his wage with no reason
           // beside it reads as a mistake.
           Text(
-            m.partMonth
+            m.running
+                ? l.t3(
+                    '%s so far · the month is not finished, a whole one is %s',
+                    rs(m.due),
+                    rs(m.fullMonth),
+                  )
+                : m.partMonth
                 ? l.t3(
                     '%s due · he was here part of the month, not the %s of a full one',
                     rs(m.due),

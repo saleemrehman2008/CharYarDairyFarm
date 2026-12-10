@@ -2036,4 +2036,8 @@ const Map<String, String> romanUrdu = {
   'Taken off': 'Hata di',
   'Dated wrong? Tap the line to take it off.':
       'Tareekh ghalat lag gai? Line per daba kar hata dein.',
+
+  // A month that has not finished yet
+  '%s so far · the month is not finished, a whole one is %s':
+      '%s ab tak · mahina abhi poora nahi hua, poore ka %s banta hai',
 };
