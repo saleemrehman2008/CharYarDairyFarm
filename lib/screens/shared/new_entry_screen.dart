@@ -90,6 +90,18 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   final _party = TextEditingController();
   final _qty = TextEditingController();
 
+  /// Whose milk this load is, asked before anything is typed.
+  ///
+  /// The farm said the entry has to be easy whichever way the milk went
+  /// out that morning — both farms' together, or one farm's on its own —
+  /// and before this it was only easy one of those ways. A load that was
+  /// all Samad's meant typing the same number into two boxes, which is
+  /// the farm doing arithmetic to tell the app something it could simply
+  /// have been asked.
+  ///
+  /// So it is asked. Ours, both, or his, and the boxes below follow.
+  _Whose _whose = _Whose.ours;
+
   /// How many of [_qty]'s litres are the other farm's.
   ///
   /// Asked beside the farm's own, in its own colour, on a milk sale while
@@ -385,12 +397,22 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       _otherFarmAsked && _incoming && !_type.isSettlement;
 
   /// His litres, never more than the day's own.
+  ///
+  /// All of them when the farm said the load was all his, which is why
+  /// that answer asks for no second figure: the one in the box above is
+  /// already the answer to both questions.
   num get _otherFarmLitres {
+    final all = num.tryParse(_qty.text.trim()) ?? 0;
+    if (!_otherFarmInLitres) return 0;
+    if (_whose == _Whose.ours) return 0;
+    if (_whose == _Whose.his) return all;
     final typed = num.tryParse(_otherQty.text.trim()) ?? 0;
     if (typed <= 0) return 0;
-    final all = num.tryParse(_qty.text.trim()) ?? 0;
     return typed > all ? all : typed;
   }
+
+  /// Everything that went out, both farms' together.
+  num get _allLitres => num.tryParse(_qty.text.trim()) ?? 0;
 
   /// What is left for the farm once his litres are out of the day's.
   num get _ourLitres {
@@ -1143,6 +1165,28 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             ),
           ],
 
+          // Whose milk, asked before any figure is typed.
+          //
+          // One tap instead of arithmetic. A load that was all his used to
+          // mean typing the same number into two boxes — the farm working
+          // out the figures that would tell the app something it could
+          // simply have been asked.
+          if (_otherFarmInLitres) ...[
+            const SizedBox(height: T.gap),
+            Kicker('Whose milk is this?'),
+            const SizedBox(height: 6),
+            Segmented<_Whose>(
+              value: _whose,
+              options: [
+                (_Whose.ours, 'All ours'),
+                (_Whose.both, 'Both'),
+                (_Whose.his, 'All $_otherFarmName\'s'),
+              ],
+              tone: T.accent600,
+              onChanged: (v) => setState(() => _whose = v),
+            ),
+          ],
+
           if (measured) ...[
             const SizedBox(height: T.gap),
             Row(
@@ -1151,7 +1195,14 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                 Expanded(
                   flex: 3,
                   child: Field(
-                    label: 'Qty',
+                    // Named for the answer above it, so the box never has
+                    // to be read twice to know what it is being asked for.
+                    label: switch (_whose) {
+                      _ when !_otherFarmInLitres => 'Qty',
+                      _Whose.ours => 'Qty',
+                      _Whose.his => 'Qty — all his',
+                      _Whose.both => 'Qty — both farms together',
+                    },
                     controller: _qty,
                     keyboardType: TextInputType.number,
                     hint: '0',
@@ -1195,16 +1246,24 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             // So his box carries its own colour on its label, its edge and
             // the ground behind it, and the line beneath says in words what
             // the two boxes have just been made to mean.
-            if (_otherFarmInLitres) ...[
+            // Only where the load was shared. All ours and all his each
+            // have their answer already, and a box that can only repeat
+            // what was just said is a box to get wrong.
+            if (_otherFarmInLitres && _whose == _Whose.both) ...[
               const SizedBox(height: 10),
               Field(
                 label: '$_otherFarmName — his litres',
                 controller: _otherQty,
                 keyboardType: TextInputType.number,
-                hint: 'leave it empty if none of it is his',
+                hint: 'of the litres above, how many are his',
                 tone: T.accent600,
                 onChanged: (_) => setState(() {}),
               ),
+            ],
+
+            // What the two answers come to, in words, under whichever
+            // boxes are showing.
+            if (_otherFarmInLitres && _allLitres > 0) ...[
               const SizedBox(height: 6),
               Row(
                 children: [
@@ -1212,11 +1271,16 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      _otherFarmLitres > 0
-                          ? '${qty(_ourLitres)} L ours · '
-                                '${qty(_otherFarmLitres)} L $_otherFarmName'
-                          : 'All of it is the farm\'s own until you say '
-                                'otherwise.',
+                      switch (_whose) {
+                        _Whose.ours =>
+                          'All ${qty(_allLitres)} L is the '
+                              "farm's own.",
+                        _Whose.his =>
+                          'All ${qty(_allLitres)} L is $_otherFarmName\'s.',
+                        _Whose.both =>
+                          '${qty(_ourLitres)} L ours · '
+                              '${qty(_otherFarmLitres)} L $_otherFarmName',
+                      },
                       style: T.meta.copyWith(
                         color: _otherFarmLitres > 0 ? T.accent700 : T.n600,
                       ),
@@ -1656,4 +1720,19 @@ class _Heading extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Whose milk a load was, on a farm that sells two farms' milk together.
+///
+/// Three answers because there are three, and the farm should tap the one
+/// that happened rather than work out the figures that would say it. The
+/// everyday case is first and is what the form opens on.
+enum _Whose {
+  ours('All ours'),
+  both('Both'),
+  his('All his');
+
+  const _Whose(this.label);
+
+  final String label;
 }

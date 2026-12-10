@@ -2153,4 +2153,6 @@ const Map<String, String> urduScript = {
       '%s اب %s پر ہے، %s سے۔ اُس دن سے پہلے کچھ نہیں ہلتا۔',
   'From %s': '%s سے',
   'From %s — %s': '%s سے — %s',
+
+  'his %s · ours %s': 'اُس کا %s · ہمارا %s',
 };

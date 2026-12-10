@@ -108,7 +108,19 @@ class PartnerFarmScreen extends StatelessWidget {
                   ),
                 )
               else
-                for (final e in account.entries) _Line(entry: e, name: name),
+                // Month by month, each with what it came to.
+                //
+                // Sixty-five days of his milk run down this page as one
+                // flat list, and a flat list is read by scrolling until
+                // something looks familiar. The farm asked to be able to
+                // sit down with it — and sitting down with an account
+                // means asking what a month came to, which a list that
+                // does not break anywhere cannot answer.
+                for (final month in monthsOf(account.entries)) ...[
+                  _MonthHead(month: month, name: name),
+                  for (final e in month.entries) _Line(entry: e, name: name),
+                  const SizedBox(height: 10),
+                ],
               const SizedBox(height: 80),
             ],
           );
@@ -633,6 +645,76 @@ class _EntrySheetState extends State<_EntrySheet> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One month of his account, and what it came to.
+class FarmMonth {
+  const FarmMonth({required this.id, required this.entries});
+
+  /// '2026-11'.
+  final String id;
+  final List<FarmEntry> entries;
+
+  num get weOwe => entries
+      .where((e) => !e.isDeleted && e.side == FarmSide.weOweHim)
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  num get heOwes => entries
+      .where((e) => !e.isDeleted && e.side == FarmSide.heOwesUs)
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  /// What the month moved the account by, one way or the other.
+  num get net => weOwe - heOwes;
+}
+
+/// His account broken into months, newest first, each month's own lines
+/// left in the order the account already had them.
+List<FarmMonth> monthsOf(List<FarmEntry> entries) {
+  final by = <String, List<FarmEntry>>{};
+  for (final e in entries) {
+    final id = '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}';
+    (by[id] ??= []).add(e);
+  }
+  final ids = by.keys.toList()..sort((a, b) => b.compareTo(a));
+  return [for (final id in ids) FarmMonth(id: id, entries: by[id]!)];
+}
+
+/// A month's name, and what it did to the account.
+class _MonthHead extends StatelessWidget {
+  const _MonthHead({required this.month, required this.name});
+
+  final FarmMonth month;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final net = month.net;
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(monthName(month.id), style: T.title),
+                Text(
+                  l.t3('his %s · ours %s', rs(month.weOwe), rs(month.heOwes)),
+                  style: T.meta,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            net >= 0 ? rs(net) : '-${rs(net.abs())}',
+            style: T.num22.copyWith(color: net >= 0 ? T.moneyDue : T.moneyGet),
+          ),
+        ],
       ),
     );
   }

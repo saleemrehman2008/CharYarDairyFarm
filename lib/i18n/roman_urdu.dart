@@ -2010,4 +2010,6 @@ const Map<String, String> romanUrdu = {
       '%s ab %s par hai, %s se. Us din se pehle kuch nahi hilta.',
   'From %s': '%s se',
   'From %s — %s': '%s se — %s',
+
+  'his %s · ours %s': 'us ka %s · hamara %s',
 };
