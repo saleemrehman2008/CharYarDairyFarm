@@ -350,28 +350,41 @@ class _SettleSheetState extends State<_SettleSheet> {
                   // figure that lands on somebody's account should be read
                   // by the person agreeing to it — not found afterwards.
                   if (_his.litres > 0) ...[
+                    const SizedBox(height: 10),
+                    Divider(height: 1, color: T.n200),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.call_split, size: 15, color: T.accent600),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${qty(_his.litres)} L of it is '
-                            '${_otherName(context)}’s',
-                            style: T.meta.copyWith(color: T.accent600),
-                          ),
-                        ),
-                        Text(
-                          rate > 0 ? rs(_his.amount) : '—',
-                          style: T.bodyMid.copyWith(color: T.accent600),
-                        ),
-                      ],
+                    // The two farms, each on its own line and then the
+                    // whole of it. Three figures and not two, because the
+                    // farm reads this to answer two different questions —
+                    // what the buyer owes, and what of it is not ours.
+                    _Share(
+                      label: 'Char Yar',
+                      litres: _litres - _his.litres,
+                      amount: rate > 0 ? _now - _his.amount : null,
+                      tone: T.moneyIn,
+                    ),
+                    const SizedBox(height: 4),
+                    _Share(
+                      label: _otherName(context),
+                      litres: _his.litres,
+                      amount: rate > 0 ? _his.amount : null,
+                      tone: T.accent600,
+                    ),
+                    const SizedBox(height: 4),
+                    _Share(
+                      label: 'Both together',
+                      litres: _litres,
+                      amount: rate > 0 ? _now : null,
+                      tone: T.n900,
+                      strong: true,
                     ),
                     if (rate > 0) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 4),
                       Text(
-                        'Goes onto his account when you set the rate.',
+                        '${_otherName(context)}’s part goes onto his '
+                        'account the moment you set the rate. The buyer is '
+                        'billed for all of it — whose cattle it came from '
+                        'is between the two farms.',
                         style: T.meta.copyWith(color: T.n600),
                       ),
                     ],
@@ -536,4 +549,47 @@ class _DayRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One farm's part of the days that are ticked.
+///
+/// Litres always, money only once a rate is typed: the litres are a fact
+/// the moment the days are picked, and the money is not a fact until
+/// somebody says what a litre was worth.
+class _Share extends StatelessWidget {
+  const _Share({
+    required this.label,
+    required this.litres,
+    required this.amount,
+    required this.tone,
+    this.strong = false,
+  });
+
+  final String label;
+  final num litres;
+  final num? amount;
+  final Color tone;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          style: (strong ? T.bodyMid : T.body).copyWith(color: tone),
+        ),
+      ),
+      Text('${qty(litres)} L', style: T.meta.copyWith(color: T.n600)),
+      const SizedBox(width: 10),
+      SizedBox(
+        width: 86,
+        child: Text(
+          amount == null ? '—' : rs(amount!),
+          textAlign: TextAlign.end,
+          style: (strong ? T.bodyMid : T.body).copyWith(color: tone),
+        ),
+      ),
+    ],
+  );
 }
