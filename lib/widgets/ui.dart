@@ -792,13 +792,19 @@ class Tag extends StatelessWidget {
 
 /// Uppercase 11 px label above a number or section.
 class Kicker extends StatelessWidget {
-  const Kicker(this.text, {super.key});
+  const Kicker(this.text, {super.key, this.tone});
 
   final String text;
 
+  /// A colour, where this heading marks something out from what is beside
+  /// it — the other farm's box among the farm's own. See [Field.tone].
+  final Color? tone;
+
   @override
-  Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: T.kicker);
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: tone == null ? T.kicker : T.kicker.copyWith(color: tone),
+  );
 }
 
 /// Rounded segmented control used for filters and either/or choices.
@@ -972,6 +978,7 @@ class Field extends StatelessWidget {
     this.textCapitalization = TextCapitalization.sentences,
     this.focusNode,
     this.shape,
+    this.tone,
   });
 
   final String label;
@@ -996,11 +1003,22 @@ class Field extends StatelessWidget {
   /// aside — the formatter does that job and more.
   final List<TextInputFormatter>? shape;
 
+  /// A colour of its own, for a box that must not be filled in by mistake.
+  ///
+  /// Two boxes side by side asking for litres — the farm's own and the
+  /// other farm's — are one slip apart from each other all day, and the
+  /// slip is silent: nothing about the entry looks wrong afterwards, the
+  /// litres simply sat under the wrong name. So the second one is not the
+  /// same box with a different word over it. It carries its own colour on
+  /// its label, its edge and the ground behind it, and the farm sees which
+  /// box it is in before it has read anything.
+  final Color? tone;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Kicker(label),
+      Kicker(label, tone: tone),
       const SizedBox(height: 5),
       TextField(
         controller: controller,
@@ -1020,6 +1038,10 @@ class Field extends StatelessWidget {
           hintText: hint,
           prefixText: prefix,
           prefixStyle: T.body.copyWith(color: T.n600),
+          fillColor: tone == null ? null : T.washOf(tone!).colors.first,
+          enabledBorder: tone == null ? null : _tinted(tone!, faint: true),
+          border: tone == null ? null : _tinted(tone!, faint: true),
+          focusedBorder: tone == null ? null : _tinted(tone!),
         ),
       ),
     ],
@@ -1836,3 +1858,12 @@ Future<bool> confirm(
   );
   return ok ?? false;
 }
+
+/// The edge of a field that carries a colour of its own. See [Field.tone].
+OutlineInputBorder _tinted(Color c, {bool faint = false}) => OutlineInputBorder(
+  borderRadius: const BorderRadius.all(Radius.circular(T.radiusSm)),
+  borderSide: BorderSide(
+    color: faint ? c.withValues(alpha: 0.45) : c,
+    width: faint ? T.hairline : T.hairline * 2,
+  ),
+);

@@ -89,6 +89,14 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   final _party = TextEditingController();
   final _qty = TextEditingController();
+
+  /// How many of [_qty]'s litres are the other farm's.
+  ///
+  /// Asked beside the farm's own, in its own colour, on a milk sale while
+  /// the other farm is running. Typed in litres and not in rupees, because
+  /// litres is what the man at the gate counts — the rupees follow from the
+  /// rate and nobody has to work them out.
+  final _otherQty = TextEditingController();
   final _rate = TextEditingController();
   final _total = TextEditingController();
   final _note = TextEditingController();
@@ -141,6 +149,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     _crewWatch?.cancel();
     _party.dispose();
     _qty.dispose();
+    _otherQty.dispose();
     _rate.dispose();
     _total.dispose();
     _note.dispose();
@@ -362,11 +371,49 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   FarmSide get _otherFarmSide =>
       widget.flow == MoneyFlow.outgoing ? FarmSide.heOwesUs : FarmSide.weOweHim;
 
+  /// Whether this entry asks for his litres rather than his rupees.
+  ///
+  /// Milk coming in, and only then. Litres times the rate is exact — the
+  /// buyer pays one rate for the lot — so his share works itself out and
+  /// the farm types what it counted at the gate.
+  ///
+  /// Money going out is the other case and stays in rupees. The farm said
+  /// it reads that share off each bill, and a bill of feed is not litres
+  /// of anything: eight man of booh against eighteen on one bill, half and
+  /// half on the rent. See the money-out box below.
+  bool get _otherFarmInLitres =>
+      _otherFarmAsked && _incoming && !_type.isSettlement;
+
+  /// His litres, never more than the day's own.
+  num get _otherFarmLitres {
+    final typed = num.tryParse(_otherQty.text.trim()) ?? 0;
+    if (typed <= 0) return 0;
+    final all = num.tryParse(_qty.text.trim()) ?? 0;
+    return typed > all ? all : typed;
+  }
+
+  /// What is left for the farm once his litres are out of the day's.
+  num get _ourLitres {
+    final all = num.tryParse(_qty.text.trim()) ?? 0;
+    final ours = all - _otherFarmLitres;
+    return ours > 0 ? ours : 0;
+  }
+
   /// His part of this entry, or zero when the box is empty or not a number.
   ///
   /// Never more than the entry itself: a share larger than the bill would
   /// put a figure on his account that no paper backs.
+  ///
+  /// On milk it comes off his litres at the day's own rate, because that
+  /// is what he is owed and the farm should not be made to work it out.
+  /// Rounded to the rupee: the account is kept in rupees and a third of a
+  /// paisa carried down a year of entries is a figure nobody can check.
   num get _otherFarmShare {
+    if (_otherFarmInLitres) {
+      final rate = num.tryParse(_rate.text.trim()) ?? 0;
+      final his = (_otherFarmLitres * rate).round();
+      return his > _amount ? _amount : his;
+    }
     final typed = num.tryParse(_otherFarm.text.trim()) ?? 0;
     if (typed <= 0) return 0;
     return typed > _amount ? _amount : typed;
@@ -1134,6 +1181,50 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                 ),
               ],
             ),
+
+            // Whose litres, on the one screen where the two farms' milk
+            // leaves together.
+            //
+            // The farm asked for this box to look nothing like the one
+            // above it, and the reason is the only one that matters here:
+            // the two are a single slip apart all day, and the slip is
+            // silent. Nothing about the entry looks wrong afterwards — the
+            // litres simply sat under the wrong farm's name, the money
+            // followed them, and it is found a month later or not at all.
+            //
+            // So his box carries its own colour on its label, its edge and
+            // the ground behind it, and the line beneath says in words what
+            // the two boxes have just been made to mean.
+            if (_otherFarmInLitres) ...[
+              const SizedBox(height: 10),
+              Field(
+                label: '$_otherFarmName — his litres',
+                controller: _otherQty,
+                keyboardType: TextInputType.number,
+                hint: 'leave it empty if none of it is his',
+                tone: T.accent600,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(Icons.call_split, size: 14, color: T.n600),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(
+                      _otherFarmLitres > 0
+                          ? '${qty(_ourLitres)} L ours · '
+                                '${qty(_otherFarmLitres)} L $_otherFarmName'
+                          : 'All of it is the farm\'s own until you say '
+                                'otherwise.',
+                      style: T.meta.copyWith(
+                        color: _otherFarmLitres > 0 ? T.accent700 : T.n600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
 
           // Which milking. Asked on milk and on nothing else, and left blank
@@ -1337,13 +1428,38 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                   : '$_otherFarmName and this bill',
             ),
             const SizedBox(height: 6),
-            Field(
-              label: 'His share (Rs)',
-              controller: _otherFarm,
-              keyboardType: TextInputType.number,
-              hint: 'leave it empty if none of it is his',
-              onChanged: (_) => setState(() {}),
-            ),
+            // Typed in rupees only where there are no litres to type.
+            // On milk his share was already given above, in litres, and
+            // asking the same thing twice in two units is how one entry
+            // comes to carry two answers.
+            if (!_otherFarmInLitres)
+              Field(
+                label: 'His share (Rs)',
+                controller: _otherFarm,
+                keyboardType: TextInputType.number,
+                hint: 'leave it empty if none of it is his',
+                tone: T.accent600,
+                onChanged: (_) => setState(() {}),
+              )
+            else
+              Row(
+                children: [
+                  Icon(Icons.functions, size: 15, color: T.accent700),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _otherFarmLitres > 0
+                          ? '${qty(_otherFarmLitres)} L at the day\'s rate'
+                          : 'None of this one is his.',
+                      style: T.body,
+                    ),
+                  ),
+                  Text(
+                    rs(_otherFarmShare),
+                    style: T.num22.copyWith(color: T.accent700),
+                  ),
+                ],
+              ),
             if (_otherFarmShare > 0) ...[
               const SizedBox(height: 5),
               Text(
