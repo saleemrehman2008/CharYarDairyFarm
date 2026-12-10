@@ -32,6 +32,38 @@ class StatementPaper {
   static Future<Uint8List> _logo() async =>
       (await rootBundle.load('assets/logo.png')).buffer.asUint8List();
 
+  /// The fonts the paper is set in: the app's own Latin face, and Urdu
+  /// behind it.
+  ///
+  /// A PDF carries no fonts of its own — whatever it is to draw, it has to
+  /// embed. Barlow was embedded and nothing else, so a statement sent by a
+  /// farm reading the app in Urdu came out with a row of empty boxes where
+  /// the words should have been, the customer's own name included.
+  ///
+  /// The picture never had this fault: that is the app's own screen
+  /// photographed and the app has the font. It was only ever the PDF, and
+  /// only ever in Urdu — which is how it went unnoticed, because the
+  /// picture is what gets sent on WhatsApp and the PDF is what gets sent
+  /// when somebody wants it properly.
+  ///
+  /// Barlow stays the base, so figures and English set as they always have.
+  /// Noto Naskh goes in the fallback, which the PDF reaches for a letter at
+  /// a time — so one line carrying an Urdu name under an English heading
+  /// sets both correctly.
+  static Future<pw.ThemeData> _paperFonts() async {
+    Future<pw.Font> face(String file) async =>
+        pw.Font.ttf(await rootBundle.load('assets/fonts/$file'));
+
+    return pw.ThemeData.withFont(
+      base: await face('Barlow-Regular.ttf'),
+      bold: await face('Barlow-SemiBold.ttf'),
+      fontFallback: [
+        await face('NotoNaskhArabic-Regular.ttf'),
+        await face('NotoNaskhArabic-SemiBold.ttf'),
+      ],
+    );
+  }
+
   static String _fileStamp(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
@@ -50,7 +82,7 @@ class StatementPaper {
     /// and one of them is in somebody else's hands.
     Books? books,
   }) async {
-    final doc = pw.Document();
+    final doc = pw.Document(theme: await _paperFonts());
     final logo = pw.MemoryImage(await _logo());
     final now = DateTime.now();
 

@@ -8,6 +8,44 @@ import '../theme/tokens.dart';
 import '../util/money.dart';
 import 'ui.dart';
 
+/// Which of the farm's names belong under the box right now.
+///
+/// Nothing typed: the ones the farm uses most, straight away. The box used
+/// to sit silent until a letter went in, and the farm read that as its
+/// names having gone — on Salaries they appear the moment the box is
+/// tapped, because that list comes off the wage register, and a box that
+/// behaves one way under one heading and another way under the next looks
+/// broken whichever way round you meet it.
+///
+/// [known] arrives ordered by how often each name has been used — see
+/// [FarmStore.partyBook] — so the first few are the ones being typed all
+/// day: the buyers, the feed merchant, the men. [mostUsed] of them, because
+/// the list is there to save typing and a list long enough to need reading
+/// does not.
+///
+/// Once a letter is in, it is a search again, and every name that matches
+/// is offered however long the list runs: a farm with forty customers
+/// typing "ra" wants all the Rafiqs, not the eight most popular of them.
+///
+/// A name matches from its start or from the start of any word in it, so
+/// "memon" finds "Riaz Memon" — and case is never a difference, because
+/// [partyKey] takes it out before anything is compared.
+List<PartySummary> namesUnderTheBox(
+  List<PartySummary> known,
+  String typed, {
+  int mostUsed = 8,
+}) {
+  final needle = partyKey(typed);
+  if (needle.isEmpty) return known.take(mostUsed).toList();
+  return known
+      .where(
+        (p) =>
+            partyKey(p.name).startsWith(needle) ||
+            partyKey(p.name).contains(' $needle'),
+      )
+      .toList();
+}
+
 /// Whose entry this is, taken off the farm's own books as it is typed.
 ///
 /// One customer written two ways is two customers as far as the books are
@@ -105,9 +143,9 @@ class _PartyFieldState extends State<PartyField> {
         partyKey(name).startsWith(needle) ||
         partyKey(name).contains(' $needle');
 
-    final hits = needle.isEmpty || widget.onlyOffered
+    final hits = widget.onlyOffered
         ? const <PartySummary>[]
-        : known.where((p) => matches(p.name)).toList();
+        : namesUnderTheBox(known, typed);
 
     // The offered names, minus any the ordinary list already carries, so
     // one man never appears twice under his own box.
@@ -121,7 +159,8 @@ class _PartyFieldState extends State<PartyField> {
         known.any((p) => partyKey(p.name) == needle) ||
         widget.offer.any((n) => partyKey(n) == needle);
 
-    final open = _show && (needle.isNotEmpty || mine.isNotEmpty);
+    final open =
+        _show && (hits.isNotEmpty || mine.isNotEmpty || needle.isNotEmpty);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
