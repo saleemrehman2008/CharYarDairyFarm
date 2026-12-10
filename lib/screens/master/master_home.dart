@@ -33,6 +33,8 @@ import 'cattle_screen.dart';
 import 'close_month_screen.dart';
 import 'farm_setup_screen.dart';
 import 'handovers_screen.dart';
+import 'partner_farm_screen.dart';
+import '../../state/session.dart';
 import 'udhaar_registrations_screen.dart';
 import 'users_screen.dart';
 
@@ -267,6 +269,27 @@ class MasterHome extends StatelessWidget {
         tone: const Color(0xFF6544B0),
         badge: store.dueChecks.length,
         onTap: () => _push(context, store, const CattleScreen()),
+      ),
+
+    // The other farm, on the front page rather than two taps inside
+    // More.
+    //
+    // His milk goes out with the farm's every day and his account moves
+    // with it, so what he is owed changes daily — and a running account
+    // nobody passes on the way to anything else is one nobody reads. The
+    // farm asked for the door to be here, and it is the same reason the
+    // round and the bills are here: a figure that moves every day
+    // belongs where it is walked past.
+    //
+    // Named for him rather than labelled 'The other farm', because the
+    // four of them call him by his name and a tile that does not is a
+    // tile they have to translate.
+    if (f.partnerFarm)
+      ActionTile(
+        icon: Icons.handshake_outlined,
+        label: context.watch<Session>().settings.partnerFarmName,
+        tone: T.accent600,
+        onTap: () => _push(context, store, const PartnerFarmScreen()),
       ),
     ActionTile(
       icon: Icons.bar_chart,

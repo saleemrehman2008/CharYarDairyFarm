@@ -5,6 +5,7 @@ import '../../i18n/words.dart';
 import '../../models/models.dart';
 import '../../services/log_service.dart';
 import '../../services/partner_farm_repo.dart';
+import 'partner_farm_backfill_screen.dart';
 import '../../state/farm_store.dart';
 import '../../state/session.dart';
 import '../../theme/tokens.dart';
@@ -35,7 +36,25 @@ class PartnerFarmScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: T.bg,
-      appBar: AppBar(title: Text(name)),
+      appBar: AppBar(
+        title: Text(name),
+        actions: [
+          // The two months that ran on the spreadsheet, brought in.
+          // Behind an icon rather than on the page, because it is a
+          // one-time thing and a button that writes sixty-nine lines
+          // does not belong under the farm's thumb every day.
+          if (session.canWrite)
+            IconButton(
+              icon: const Icon(Icons.upload_file_outlined),
+              tooltip: l.t('Bring in what the Sheet already had'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PartnerFarmBackfillScreen(),
+                ),
+              ),
+            ),
+        ],
+      ),
       floatingActionButton: session.canWrite
           ? FloatingActionButton.extended(
               onPressed: () => _add(context, name),

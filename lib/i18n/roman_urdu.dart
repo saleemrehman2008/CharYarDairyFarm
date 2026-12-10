@@ -1963,4 +1963,30 @@ const Map<String, String> romanUrdu = {
   'Undo %s\'s bill?': '%s ka bill wapas karein?',
   'Undo the bill': 'Bill wapas karein',
   'Undo this bill': 'Ye bill wapas karein',
+
+  // Sheet se Samad ka purana hisab andar lana.
+  '%s — off the Sheet': '%s — Sheet se',
+  'Bring in what the Sheet already had':
+      'Jo Sheet mein pehle se tha wo andar lao',
+  'Waiting to go in': 'Andar jane ka intezar',
+  '%s lines read off the farm\'s own book':
+      'Farm ki apni book se %s lines parhi gayin',
+  '%s lines in the book · %s already on his account':
+      'Book mein %s lines · %s pehle se us ke khaate par',
+  'Every line off the Sheet is already on his account. Nothing would be written.':
+      'Sheet ki har line pehle se us ke khaate par hai. Kuch nahi likha jayega.',
+  'What the farm owes %s': 'Farm %s ko kitna deta hai',
+  'What %s owes the farm': '%s farm ko kitna deta hai',
+  'Two things the Sheet does not hold': 'Do cheezen jo Sheet mein hain hi nahi',
+  'These are not in the list below and will not be written. Put them in by hand once this is done:\n\n· %s':
+      'Ye neeche wali list mein nahi hain aur likhi nahi jayengi. Ye kaam hone '
+      'ke baad in ko haath se daal dein:\n\n· %s',
+  'Every line, as the Sheet has it': 'Har line, jaise Sheet mein hai',
+  'already on his account': 'pehle se us ke khaate par',
+  'Write all %s': 'saari %s likh do',
+  'Writing %s of %s…': '%s likhi, %s mein se…',
+  '%s lines written.': '%s lines likh di gayin.',
+  'Stopped after %s lines. %s. Nothing already written was touched — run it again and it will carry on from there.':
+      '%s lines ke baad ruk gaya. %s. Jo likh chuki thin un ko haath nahi '
+      'laga — dobara chalayen to wahin se age chalega.',
 };

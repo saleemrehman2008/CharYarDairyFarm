@@ -2108,4 +2108,29 @@ const Map<String, String> urduScript = {
   'Undo %s\'s bill?': '%s کا بل واپس کریں؟',
   'Undo the bill': 'بل واپس کریں',
   'Undo this bill': 'یہ بل واپس کریں',
+
+  // شیٹ سے سمد کا پرانا حساب اندر لانا۔
+  '%s — off the Sheet': '%s — شیٹ سے',
+  'Bring in what the Sheet already had': 'جو شیٹ میں پہلے سے تھا وہ اندر لائیں',
+  'Waiting to go in': 'اندر جانے کے انتظار میں',
+  '%s lines read off the farm\'s own book':
+      'فارم کی اپنی کتاب سے %s سطریں پڑھی گئیں',
+  '%s lines in the book · %s already on his account':
+      'کتاب میں %s سطریں · %s پہلے سے اُس کے کھاتے پر',
+  'Every line off the Sheet is already on his account. Nothing would be written.':
+      'شیٹ کی ہر سطر پہلے سے اُس کے کھاتے پر ہے۔ کچھ نہیں لکھا جائے گا۔',
+  'What the farm owes %s': 'فارم %s کو کتنا دیتا ہے',
+  'What %s owes the farm': '%s فارم کو کتنا دیتا ہے',
+  'Two things the Sheet does not hold': 'دو چیزیں جو شیٹ میں ہیں ہی نہیں',
+  'These are not in the list below and will not be written. Put them in by hand once this is done:\n\n· %s':
+      'یہ نیچے والی فہرست میں نہیں ہیں اور لکھی نہیں جائیں گی۔ یہ کام ہونے کے '
+      'بعد اِن کو ہاتھ سے ڈال دیں:\n\n· %s',
+  'Every line, as the Sheet has it': 'ہر سطر، جیسے شیٹ میں ہے',
+  'already on his account': 'پہلے سے اُس کے کھاتے پر',
+  'Write all %s': 'ساری %s لکھ دیں',
+  'Writing %s of %s…': '%s لکھی، %s میں سے…',
+  '%s lines written.': '%s سطریں لکھ دی گئیں۔',
+  'Stopped after %s lines. %s. Nothing already written was touched — run it again and it will carry on from there.':
+      '%s سطروں کے بعد رُک گیا۔ %s۔ جو لکھی جا چکی تھیں اُنہیں ہاتھ نہیں لگا '
+      '— دوبارہ چلائیں تو وہیں سے آگے چلے گا۔',
 };
