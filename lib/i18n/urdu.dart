@@ -2167,4 +2167,16 @@ const Map<String, String> urduScript = {
   'The farm settles all of it with the supplier. His part he owes back, and is already on his account.':
       'فارم پورا سپلائر کو ادا کرتا ہے۔ اُس کا حصہ وہ واپس دے گا، اور وہ پہلے '
       'سے اُس کے کھاتے پر ہے۔',
+
+  // A wage change taken back off
+  'Take this change off?': 'یہ تبدیلی ہٹا دیں؟',
+  'The change dated %s, of %s a month, comes off his record. The '
+          'months it was moving go back to the wage that was in force before '
+          'it. Nothing that has been paid to him is touched.':
+      '%s والی تبدیلی، %s ماہانہ، اُس کے ریکارڈ سے نکل جائے گی۔ جو مہینے یہ '
+      'ہلا رہی تھی وہ اُن سے پہلے والی تنخواہ پر واپس چلے جائیں گے۔ جو اُس کو '
+      'دی جا چکی ہے اُس کو کچھ نہیں ہوتا۔',
+  'Taken off': 'ہٹا دی',
+  'Dated wrong? Tap the line to take it off.':
+      'تاریخ غلط لگ گئی؟ لائن پر دبا کر ہٹا دیں۔',
 };

@@ -263,4 +263,87 @@ void main() {
       expect(e.toMap()['wageChanges'], isEmpty);
     });
   });
+
+  // The day a change is dated from, and why it is the whole of the
+  // question.
+  //
+  // The farm's wage cycle runs the 20th to the 19th, not the 1st to the
+  // 31st. A change dated the 1st of a month therefore lands in the middle
+  // of a cycle, and a cycle with a change inside it is paid by the day —
+  // which is right, and is not what anybody wanted here. These two tests
+  // sit side by side so the figures say it rather than a comment.
+  group('a change dated from the wrong day', () {
+    final joined = DateTime(2026, 10, 20);
+
+    test('dated from the start of his cycle, the cycle locks', () {
+      // What the farm agreed: 28,470 for the first cycle, 30,000 from the
+      // 20th of November, which is the day the next one opens.
+      final e = man(
+        basic: 24000,
+        allowance: 4470,
+        joined: joined,
+        changes: [
+          WageFrom(from: DateTime(2026, 11, 20), basic: 24000, allowance: 6000),
+        ],
+      );
+      expect(e.earnedTo(DateTime(2026, 11, 19)), 28470);
+      expect(e.earnedTo(DateTime(2026, 12, 10)), 49470);
+    });
+
+    test('dated from the 1st, it cuts the cycle in two and pays by day', () {
+      // The same two wages, one of them dated nineteen days early. The
+      // first cycle is now twelve days at the old wage and nineteen at the
+      // new, and comes out 1,561 over the figure both sides agreed.
+      final e = man(
+        basic: 24000,
+        allowance: 6000,
+        joined: joined,
+        changes: [
+          WageFrom(from: DateTime(2026, 11), basic: 24000, allowance: 4470),
+        ],
+      );
+      expect(e.earnedTo(DateTime(2026, 11, 19)), 30031);
+      expect(e.earnedTo(DateTime(2026, 12, 10)), 49960);
+    });
+
+    test('and the figure the farm is short by is the whole of the fix', () {
+      final right = man(
+        basic: 24000,
+        allowance: 4470,
+        joined: joined,
+        changes: [
+          WageFrom(from: DateTime(2026, 11, 20), basic: 24000, allowance: 6000),
+        ],
+      );
+      final wrong = man(
+        basic: 24000,
+        allowance: 6000,
+        joined: joined,
+        changes: [
+          WageFrom(from: DateTime(2026, 11), basic: 24000, allowance: 4470),
+        ],
+      );
+      expect(
+        wrong.earnedTo(DateTime(2026, 12, 10)) -
+            right.earnedTo(DateTime(2026, 12, 10)),
+        490,
+      );
+    });
+
+    test('taking the wrong change off puts him back where he started', () {
+      // What the remove on the salary slip does, in the model: the list
+      // loses the line and the months read at the wage above them again.
+      final wrong = man(
+        basic: 24000,
+        allowance: 6000,
+        joined: joined,
+        changes: [
+          WageFrom(from: DateTime(2026, 11), basic: 24000, allowance: 4470),
+        ],
+      );
+      final cleared = man(basic: 24000, allowance: 6000, joined: joined);
+      expect(wrong.earnedTo(DateTime(2026, 11, 19)), isNot(30000));
+      expect(cleared.earnedTo(DateTime(2026, 11, 19)), 30000);
+    });
+  });
 }

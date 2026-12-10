@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../i18n/words.dart';
 import '../../models/models.dart';
 import '../../services/accounting.dart';
+import '../../services/employee_repo.dart';
 import '../../state/farm_store.dart';
 import '../../state/session.dart';
 import '../../theme/tokens.dart';
@@ -36,6 +39,70 @@ class SalarySlipScreen extends StatefulWidget {
 }
 
 class _SalarySlipScreenState extends State<SalarySlipScreen> {
+  /// The man as he stands now, not as he stood when this page opened.
+  ///
+  /// The page was handed a record and read it once. Then somebody wrote a
+  /// wage change down from this very page and nothing on it moved — the
+  /// figure had gone to Firestore and the page was still reading the copy
+  /// it came in with. Whoever did it had no way to tell a write that
+  /// worked from one that did not, which on a wage is the worst thing a
+  /// page can do. So the page watches the record instead of holding it.
+  late Employee _e;
+  StreamSubscription<List<Employee>>? _sub;
+
+  @override
+  void initState() {
+    super.initState();
+    _e = widget.who;
+    _sub = EmployeeRepo.watch().listen((all) {
+      for (final x in all) {
+        if (x.id == widget.who.id) {
+          if (mounted) setState(() => _e = x);
+          return;
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  /// Takes a wage change back off.
+  ///
+  /// Here because a wage change is dated, and a date typed wrong moves a
+  /// month that was already settled. Without this the only way back was
+  /// to write another change on top of the mistake, which leaves both of
+  /// them on the record and the months between them paid by the day.
+  Future<void> _changeOff(WageFrom w) async {
+    final l = L.read(context);
+    final ok = await confirm(
+      context,
+      title: l.t('Take this change off?'),
+      body: l.t3(
+        'The change dated %s, of %s a month, comes off his record. The '
+        'months it was moving go back to the wage that was in force before '
+        'it. Nothing that has been paid to him is touched.',
+        fmtDateFull(w.from),
+        rs(w.monthly),
+      ),
+      confirmLabel: l.t('Take it off'),
+    );
+    if (!ok || !mounted) return;
+    try {
+      await EmployeeRepo.wageChangeOff(
+        context.read<Session>().actor,
+        _e,
+        from: w.from,
+      );
+      if (mounted) toast(context, l.t('Taken off'));
+    } catch (err) {
+      if (mounted) toast(context, '$err');
+    }
+  }
+
   /// Which month is opened out to show its pieces.
   ///
   /// One at a time, and the latest open to begin with: the page is read
@@ -60,7 +127,7 @@ class _SalarySlipScreenState extends State<SalarySlipScreen> {
             ChangeNotifierProvider<FarmStore>.value(value: store),
             ChangeNotifierProvider<Session>.value(value: session),
           ],
-          child: StatementScreen(party: widget.who.name, title: 'Every entry'),
+          child: StatementScreen(party: _e.name, title: 'Every entry'),
         ),
       ),
     );
@@ -69,7 +136,7 @@ class _SalarySlipScreenState extends State<SalarySlipScreen> {
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final e = widget.who;
+    final e = _e;
     final store = context.watch<FarmStore>();
 
     final months = wageMonthsFor(store.ledger, e, upTo: DateTime.now());
@@ -146,16 +213,29 @@ class _SalarySlipScreenState extends State<SalarySlipScreen> {
                 if (e.changesInOrder.isNotEmpty) ...[
                   const Divider(height: 18),
                   for (final w in e.changesInOrder)
-                    _Line(
-                      label: w.why.trim().isEmpty
-                          ? l.t2('From %s', fmtDateFull(w.from))
-                          : l.t3(
-                              'From %s — %s',
-                              fmtDateFull(w.from),
-                              w.why.trim(),
-                            ),
-                      value: rs(w.monthly),
-                      meta: true,
+                    InkWell(
+                      onTap: context.watch<Session>().canWrite
+                          ? () => _changeOff(w)
+                          : null,
+                      child: _Line(
+                        label: w.why.trim().isEmpty
+                            ? l.t2('From %s', fmtDateFull(w.from))
+                            : l.t3(
+                                'From %s — %s',
+                                fmtDateFull(w.from),
+                                w.why.trim(),
+                              ),
+                        value: rs(w.monthly),
+                        meta: true,
+                      ),
+                    ),
+                  if (context.watch<Session>().canWrite)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        l.t('Dated wrong? Tap the line to take it off.'),
+                        style: T.meta.copyWith(color: T.n600),
+                      ),
                     ),
                 ],
               ],

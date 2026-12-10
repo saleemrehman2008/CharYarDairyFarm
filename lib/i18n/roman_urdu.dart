@@ -2024,4 +2024,16 @@ const Map<String, String> romanUrdu = {
   'The farm settles all of it with the supplier. His part he owes back, and is already on his account.':
       'Farm poora supplier ko ada karta hai. Us ka hissa wo wapas dega, aur wo '
       'pehle se us ke khaate par hai.',
+
+  // A wage change taken back off
+  'Take this change off?': 'Yeh tabdeeli hata dein?',
+  'The change dated %s, of %s a month, comes off his record. The '
+          'months it was moving go back to the wage that was in force before '
+          'it. Nothing that has been paid to him is touched.':
+      '%s wali tabdeeli, %s mahana, us ke record se nikal jaye gi. Jo '
+      'mahine yeh hila rahi thi wo un se pehle wali salary per wapas chale '
+      'jayen ge. Jo us ko di ja chuki hai us ko kuch nahi hota.',
+  'Taken off': 'Hata di',
+  'Dated wrong? Tap the line to take it off.':
+      'Tareekh ghalat lag gai? Line per daba kar hata dein.',
 };
