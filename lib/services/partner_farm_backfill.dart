@@ -788,8 +788,8 @@ const List<_Row> _rows = [
     6,
     FarmSide.heOwesUs,
     FarmReason.advance,
-    12500,
-    'half of the 25,000 advance on the place',
+    25000,
+    'his half of the 50,000 advance on the place',
     '',
   ),
   (
@@ -798,8 +798,8 @@ const List<_Row> _rows = [
     6,
     FarmSide.heOwesUs,
     FarmReason.rent,
-    8750,
-    'half of October rent, 17,500 in all',
+    17500,
+    'his half of October rent, 35,000 in all',
     '',
   ),
   (
@@ -808,8 +808,8 @@ const List<_Row> _rows = [
     9,
     FarmSide.heOwesUs,
     FarmReason.rent,
-    8750,
-    'half of November rent, 17,500 in all',
+    17500,
+    'his half of November rent, 35,000 in all',
     '',
   ),
   (

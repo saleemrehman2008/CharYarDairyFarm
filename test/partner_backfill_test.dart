@@ -48,10 +48,10 @@ void main() {
       );
     });
 
-    test('what he owes comes to 59,700, in four lines', () {
+    test('what he owes comes to 89,700, in four lines', () {
       final his = all.where((l) => l.side == FarmSide.heOwesUs).toList();
       expect(his.length, 4);
-      expect(his.fold<num>(0, (a, l) => a + l.amount), 59700);
+      expect(his.fold<num>(0, (a, l) => a + l.amount), 89700);
     });
 
     test('the four are the advance, two months of rent, and the booh', () {
@@ -122,7 +122,7 @@ void main() {
 
     test('the two totals are the ones the farm was shown', () {
       expect(plan.owedHim, 931800);
-      expect(plan.owedUs, 59700);
+      expect(plan.owedUs, 89700);
     });
   });
 
@@ -248,14 +248,14 @@ void main() {
   });
 
   group('the balance the import leaves behind', () {
-    test('milk less what he owes is 8,72,100, before the two unknowns', () {
+    test('milk less what he owes is 8,42,100, before the two unknowns', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs, 872100);
+      expect(plan.owedHim - plan.owedUs, 842100);
     });
 
-    test('and the 7 lakh the farm has to type takes it to 1,72,100', () {
+    test('and the 7 lakh the farm has to type takes it to 1,42,100', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 172100);
+      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 142100);
     });
   });
 }
