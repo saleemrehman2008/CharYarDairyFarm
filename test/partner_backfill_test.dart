@@ -29,14 +29,14 @@ void main() {
   final all = sheetLines;
 
   group('what the Sheet holds', () {
-    test('sixty-nine lines, and that is the whole of it', () {
-      expect(all.length, 69);
+    test('sixty-five lines, and that is the whole of it', () {
+      expect(all.length, 65);
     });
 
-    test('his milk comes to 9,31,800 over sixty-five days', () {
+    test('his milk comes to 9,23,200 over sixty-one days', () {
       final milk = all.where((l) => l.reason == FarmReason.milkMoney);
-      expect(milk.length, 65);
-      expect(milk.fold<num>(0, (a, l) => a + l.amount), 931800);
+      expect(milk.length, 61);
+      expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
     });
 
     test('and every rupee of it is money the farm owes him', () {
@@ -84,12 +84,14 @@ void main() {
       );
     });
 
-    test('three buyers took it, and no fourth', () {
+    test('two buyers took it, and Hafiz is not one of them', () {
       final buyers = all
           .where((l) => l.reason == FarmReason.milkMoney)
           .map((l) => l.buyerName)
           .toSet();
-      expect(buyers, {'BABAR DERO', 'AMIR DAIRY', 'HAFIZ DAIRY'});
+      // Hafiz is khaata, settled on the round at a rate nobody has
+      // agreed yet, so none of his days belong in a figure written here.
+      expect(buyers, {'BABAR DERO', 'AMIR DAIRY'});
     });
   });
 
@@ -104,10 +106,11 @@ void main() {
       expect(all.any((l) => l.reason == FarmReason.security), isFalse);
     });
 
-    test('and both are named on the screen instead of being guessed at', () {
-      expect(BackfillPlan.missing.length, 2);
+    test('and all three are named on the screen instead of guessed at', () {
+      expect(BackfillPlan.missing.length, 3);
       expect(BackfillPlan.missing.join(' '), contains('4,00,000'));
       expect(BackfillPlan.missing.join(' '), contains('3,00,000'));
+      expect(BackfillPlan.missing.join(' '), contains('Hafiz'));
     });
   });
 
@@ -115,13 +118,13 @@ void main() {
     final plan = planBackfill(all, const []);
 
     test('every line goes in', () {
-      expect(plan.toWrite.length, 69);
+      expect(plan.toWrite.length, 65);
       expect(plan.alreadyThere, isEmpty);
       expect(plan.nothingToDo, isFalse);
     });
 
     test('the two totals are the ones the farm was shown', () {
-      expect(plan.owedHim, 931800);
+      expect(plan.owedHim, 923200);
       expect(plan.owedUs, 89700);
     });
   });
@@ -135,7 +138,7 @@ void main() {
       final again = planBackfill(sheetLines, written);
       expect(again.toWrite, isEmpty);
       expect(again.nothingToDo, isTrue);
-      expect(again.alreadyThere.length, 69);
+      expect(again.alreadyThere.length, 65);
     });
 
     test('a run that stopped half way carries on from where it stopped', () {
@@ -143,7 +146,7 @@ void main() {
         for (final l in sheetLines.take(30)) on(l.date, l.side, l.amount),
       ];
       final rest = planBackfill(sheetLines, half);
-      expect(rest.toWrite.length, 39);
+      expect(rest.toWrite.length, 35);
       expect(rest.alreadyThere.length, 30);
     });
   });
@@ -248,14 +251,14 @@ void main() {
   });
 
   group('the balance the import leaves behind', () {
-    test('milk less what he owes is 8,42,100, before the two unknowns', () {
+    test('milk less what he owes is 8,33,500, before the unknowns', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs, 842100);
+      expect(plan.owedHim - plan.owedUs, 833500);
     });
 
-    test('and the 7 lakh the farm has to type takes it to 1,42,100', () {
+    test('and the 7 lakh the farm has to type takes it to 1,33,500', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 142100);
+      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 133500);
     });
   });
 }

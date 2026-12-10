@@ -131,6 +131,16 @@ class _SettleSheetState extends State<_SettleSheet> {
 
   bool get _ready => _chosen.isNotEmpty && (_rateNow ?? 0) > 0;
 
+  /// The other farm's part of what is ticked, at the rate typed.
+  ///
+  /// Worked out at a rate of 1 when none is typed yet, so the litres can be
+  /// said before the money can.
+  ({int days, num litres, num amount}) get _his =>
+      otherFarmOver(_chosen, (_rateNow ?? 0) > 0 ? _rateNow! : 1);
+
+  String _otherName(BuildContext context) =>
+      context.read<Session>().settings.partnerFarmName;
+
   Future<void> _apply({required bool thenBill, bool thenTake = false}) async {
     if (!_ready || _busy) return;
     if (thenTake && _hands.text.trim().isEmpty) {
@@ -332,6 +342,41 @@ class _SettleSheetState extends State<_SettleSheet> {
                       ),
                     ],
                   ),
+                  // And the other farm's part of what was just ticked.
+                  //
+                  // Both farms deliver to the same buyer on the same round,
+                  // and this is the moment his milk stops being litres and
+                  // becomes money. Said here, before the button, because a
+                  // figure that lands on somebody's account should be read
+                  // by the person agreeing to it — not found afterwards.
+                  if (_his.litres > 0) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.call_split, size: 15, color: T.accent600),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${qty(_his.litres)} L of it is '
+                            '${_otherName(context)}’s',
+                            style: T.meta.copyWith(color: T.accent600),
+                          ),
+                        ),
+                        Text(
+                          rate > 0 ? rs(_his.amount) : '—',
+                          style: T.bodyMid.copyWith(color: T.accent600),
+                        ),
+                      ],
+                    ),
+                    if (rate > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        'Goes onto his account when you set the rate.',
+                        style: T.meta.copyWith(color: T.n600),
+                      ),
+                    ],
+                  ],
+
                   const SizedBox(height: 12),
 
                   // Whose hands the money lands in. Normally the farm's own

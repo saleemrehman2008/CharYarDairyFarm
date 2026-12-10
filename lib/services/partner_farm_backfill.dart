@@ -3,14 +3,22 @@
 /// Char Yar kept Samad's milk in a spreadsheet column for two months before
 /// the app had anywhere to put it. Those lines are real trade — his milk went
 /// to real buyers on real days for real money — and the account cannot be
-/// trusted until they are in it. Typed back in by hand they would be sixty-nine
+/// trusted until they are in it. Typed back in by hand they would be sixty-five
 /// chances to mistype a figure, and nobody would ever check them against the
 /// sheet again.
 ///
 /// So they are here, read off the sheet once, and written in one go after the
 /// farm has looked at every line of them.
 ///
-/// Two things are deliberately NOT here, because the sheet does not hold them:
+/// Hafiz Dairy is deliberately NOT here either, though the sheet has four days
+/// of it. Hafiz is a khaata buyer, not a daily sale: both farms deliver to him
+/// on the round and the rate is settled every ten days, afterwards. Those days
+/// are already on the round with his litres inside them, and his account is
+/// written when the rate lands on them — see [PartnerFarmRepo.forKhaataDay].
+/// Writing them here as well, at a rate nobody has agreed, would pay him twice
+/// for the same milk at a figure the app made up.
+///
+/// Two more things are deliberately NOT here, because the sheet does not hold them:
 /// the Rs 4,00,000 already handed to him, and Hafiz's Rs 3,00,000 security.
 /// Both were searched for in every tab of the book and appear in none. A
 /// figure this size cannot be guessed at and must not be inferred from the
@@ -86,6 +94,8 @@ class BackfillPlan {
   static const missing = [
     'the Rs 4,00,000 already handed to him — the sheet has no row for it',
     "Hafiz's Rs 3,00,000 security — the word appears in no tab of the book",
+    'his Hafiz Dairy milk — that is khaata, and lands on his account when '
+        'the two farms settle a rate on those days',
   ];
 }
 
@@ -715,37 +725,7 @@ const List<_Row> _rows = [
   (
     2026,
     12,
-    5,
-    FarmSide.weOweHim,
-    FarmReason.milkMoney,
-    1200,
-    '6 L at 200',
-    'HAFIZ DAIRY',
-  ),
-  (
-    2026,
-    12,
     6,
-    FarmSide.weOweHim,
-    FarmReason.milkMoney,
-    20000,
-    '100 L at 200',
-    'AMIR DAIRY',
-  ),
-  (
-    2026,
-    12,
-    6,
-    FarmSide.weOweHim,
-    FarmReason.milkMoney,
-    3400,
-    '17 L at 200',
-    'HAFIZ DAIRY',
-  ),
-  (
-    2026,
-    12,
-    7,
     FarmSide.weOweHim,
     FarmReason.milkMoney,
     20000,
@@ -758,9 +738,9 @@ const List<_Row> _rows = [
     7,
     FarmSide.weOweHim,
     FarmReason.milkMoney,
-    2800,
-    '14 L at 200',
-    'HAFIZ DAIRY',
+    20000,
+    '100 L at 200',
+    'AMIR DAIRY',
   ),
   (
     2026,
@@ -771,16 +751,6 @@ const List<_Row> _rows = [
     10000,
     '50 L at 200',
     'AMIR DAIRY',
-  ),
-  (
-    2026,
-    12,
-    8,
-    FarmSide.weOweHim,
-    FarmReason.milkMoney,
-    1200,
-    '6 L at 200',
-    'HAFIZ DAIRY',
   ),
   (
     2026,

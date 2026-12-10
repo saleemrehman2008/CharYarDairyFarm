@@ -5,6 +5,7 @@ import '../util/money.dart';
 import 'bill_repo.dart';
 import 'db.dart';
 import 'log_service.dart';
+import 'partner_farm_repo.dart';
 import 'rider_repo.dart';
 
 /// The daily milk round.
@@ -53,6 +54,19 @@ class DeliveryRepo {
         );
       }
       await Db.deliveries.doc(id).delete();
+      // If any of that day was his and it had been priced, his account
+      // says so. The day has gone, so the line goes with it — struck
+      // through rather than erased.
+      if ((before?.otherLitres ?? 0) > 0) {
+        await PartnerFarmRepo.forKhaataDay(
+          actor,
+          deliveryId: id,
+          date: date,
+          buyerName: account.name,
+          litres: 0,
+          rate: 0,
+        );
+      }
       await RiderRepo.countDelivery(
         actor,
         dayKey: dayKeyOf(date),
@@ -99,6 +113,23 @@ class DeliveryRepo {
       'billed': false,
       'createdAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+
+    // A day the two farms have already settled a rate on, marked again
+    // with his litres changed. The rate stands — only whose milk it was
+    // has moved — so his line moves with it. On a day with no rate yet
+    // there is nothing to write, and [setRateOver] will write it when
+    // the rate comes.
+    final rateOnIt = before?.rate ?? 0;
+    if (rateOnIt > 0 && (otherLitres > 0 || (before?.otherLitres ?? 0) > 0)) {
+      await PartnerFarmRepo.forKhaataDay(
+        actor,
+        deliveryId: id,
+        date: date,
+        buyerName: account.name,
+        litres: otherLitres > litres ? litres : otherLitres,
+        rate: rateOnIt,
+      );
+    }
 
     // The milk leaves the van whoever marks it, so the day's tally follows
     // the delivery rather than waiting to be typed in at the end. Khaata milk
@@ -190,6 +221,38 @@ class DeliveryRepo {
     }
     await batch.commit();
 
+    // And the other farm's part of these days, now that there is a figure
+    // to put on it.
+    //
+    // This is the moment his milk becomes money. The round knew whose
+    // litres were whose on the day it went out, but a day of khaata milk
+    // is worth nothing until the two of them settle, so until now his
+    // account heard nothing about it at all — his milk went to the buyer
+    // through the farm's own khaata and never landed anywhere he could
+    // read. One line a day, named after the day, so settling the same
+    // stretch twice rewrites them instead of writing them again.
+    //
+    // After the rates, not with them: the days either all take the rate
+    // or none of them do, and his account should never carry a figure for
+    // a day the batch did not manage to write.
+    for (final d in open) {
+      try {
+        await PartnerFarmRepo.forKhaataDay(
+          actor,
+          deliveryId: d.id,
+          date: d.date,
+          buyerName: d.customerName,
+          litres: d.otherLitres,
+          rate: rate,
+        );
+      } catch (_) {
+        // The rate is on the days, which is what the farm asked for. A
+        // line of his that did not land is put right by settling the
+        // stretch again, and leaving the rate half-written to chase it
+        // would be the worse of the two.
+      }
+    }
+
     await Log.write(
       actor,
       LogKind.udhaar,
@@ -256,6 +319,10 @@ class DeliveryRepo {
         'date': Timestamp.fromDate(on),
         'monthId': monthIdOf(on),
         'litres': toLitres,
+        // Whose milk it was does not change because the date was typed
+        // wrong. Left out, the other farm's litres fell off the day the
+        // moment somebody put its date right.
+        'otherLitres': day.otherLitres > toLitres ? toLitres : day.otherLitres,
         if (day.rateAgreed) 'rate': day.rate,
         'slot': day.slot,
         if (day.shift != null) 'shift': day.shift,
@@ -267,6 +334,41 @@ class DeliveryRepo {
       await Db.deliveries.doc(day.id).delete();
     } else {
       await Db.deliveries.doc(day.id).update({'litres': toLitres});
+    }
+
+    // And his part of it follows the milk too, where the day has a rate
+    // on it already. A day with no rate yet has nothing on his account to
+    // move.
+    if (day.rateAgreed && day.otherLitres > 0) {
+      final his = day.otherLitres > toLitres ? toLitres : day.otherLitres;
+      if (moved) {
+        final to = Delivery.idFor(day.customerId, on, day.shift);
+        await PartnerFarmRepo.forKhaataDay(
+          actor,
+          deliveryId: day.id,
+          date: day.date,
+          buyerName: day.customerName,
+          litres: 0,
+          rate: 0,
+        );
+        await PartnerFarmRepo.forKhaataDay(
+          actor,
+          deliveryId: to,
+          date: on,
+          buyerName: day.customerName,
+          litres: his,
+          rate: day.rate,
+        );
+      } else {
+        await PartnerFarmRepo.forKhaataDay(
+          actor,
+          deliveryId: day.id,
+          date: on,
+          buyerName: day.customerName,
+          litres: his,
+          rate: day.rate,
+        );
+      }
     }
 
     // The round's own tally follows the milk: off the day it was on, onto
@@ -317,6 +419,17 @@ class DeliveryRepo {
     }
 
     await Db.deliveries.doc(day.id).delete();
+    // Milk that never happened was never his either.
+    if (day.otherLitres > 0) {
+      await PartnerFarmRepo.forKhaataDay(
+        actor,
+        deliveryId: day.id,
+        date: day.date,
+        buyerName: day.customerName,
+        litres: 0,
+        rate: 0,
+      );
+    }
     await RiderRepo.countDelivery(
       actor,
       dayKey: dayKeyOf(day.date),

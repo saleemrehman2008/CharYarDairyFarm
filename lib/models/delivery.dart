@@ -136,3 +136,31 @@ class Delivery {
     );
   }
 }
+
+/// What the other farm's part of a stretch of days comes to, at a rate.
+///
+/// Khaata milk is worth nothing until the two of them settle, and both
+/// farms' milk goes to the same buyer on the same round. So the moment a
+/// rate is agreed is also the moment the other farm's share of those days
+/// becomes a figure — and the farm should see that figure before it says
+/// yes, not find it on his account afterwards.
+///
+/// Days already on a bill are left out, exactly as the re-rating leaves
+/// them out: a day the buyer has been asked for is not re-priced, so
+/// nothing of it moves on anybody's account either.
+({int days, num litres, num amount}) otherFarmOver(
+  List<Delivery> days,
+  num rate,
+) {
+  if (rate <= 0) return (days: 0, litres: 0, amount: 0);
+  var count = 0;
+  num litres = 0;
+  for (final d in days) {
+    if (d.isBilled) continue;
+    final his = d.otherLitres > d.litres ? d.litres : d.otherLitres;
+    if (his <= 0) continue;
+    count++;
+    litres += his;
+  }
+  return (days: count, litres: litres, amount: (litres * rate).round());
+}

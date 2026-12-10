@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/models.dart';
+import '../util/money.dart';
 import 'db.dart';
 import 'log_service.dart';
 import 'txn_repo.dart';
@@ -54,6 +55,103 @@ class PartnerFarmRepo {
       refId: ref.id,
     );
     return ref.id;
+  }
+
+  /// The id this day of the round keeps on his account, for good.
+  ///
+  /// One line per delivery, named after it, so the same milking can be
+  /// re-rated, corrected and re-rated again and his account still carries
+  /// one line for it. An auto-id would have given him a fresh line every
+  /// time the two farms settled on a rate, which is the one way this
+  /// account can quietly double.
+  static String khaataLineId(String deliveryId) => 'khaata_$deliveryId';
+
+  /// His part of a day of khaata milk, once a rate has been agreed.
+  ///
+  /// The round records whose litres were whose on the day — see
+  /// [Delivery.otherLitres] — but a day of khaata milk is worth nothing
+  /// until the two of them settle on a rate, every ten days, afterwards.
+  /// So his account cannot be written on the day: there is no figure to
+  /// write. It is written when the rate lands on the days, and rewritten
+  /// if that rate is ever settled again.
+  ///
+  /// Nothing is written while [rate] or [litres] is nothing. A day that
+  /// had his milk on it and now has none is struck off rather than erased
+  /// — these books do not erase, and a line that vanished is the one thing
+  /// neither farm could check afterwards.
+  static Future<void> forKhaataDay(
+    Actor actor, {
+    required String deliveryId,
+    required DateTime date,
+    required String buyerName,
+    required num litres,
+    required num rate,
+  }) async {
+    final id = khaataLineId(deliveryId);
+    final ref = Db.farmEntries.doc(id);
+    final snap = await ref.get();
+    final there = snap.exists;
+
+    if (litres <= 0 || rate <= 0) {
+      // Nothing of his on this day. Only an entry that is actually
+      // standing needs taking down.
+      if (!there || FarmEntry.fromDoc(snap).isDeleted) return;
+      await ref.update({
+        'isDeleted': true,
+        'deletedByName': actor.name,
+        'deletedAt': Timestamp.fromDate(DateTime.now()),
+      });
+      await Log.write(
+        actor,
+        LogKind.transaction,
+        'khaata milk of ${fmtDate(date)} is no longer his — line taken off',
+        refType: 'partnerFarm',
+        refId: id,
+      );
+      return;
+    }
+
+    final amount = (litres * rate).round();
+    final note = '${qty(litres)} L at ${rate.round()}';
+
+    if (there) {
+      // Re-rated, or the litres corrected. The line keeps its place and
+      // its date and takes the new figure, and comes back if somebody had
+      // struck it off before putting the milk back.
+      await ref.update({
+        'amount': amount,
+        'note': note,
+        'buyerName': buyerName.trim(),
+        'date': Timestamp.fromDate(date),
+        'side': FarmSide.weOweHim.id,
+        'reason': FarmReason.milkMoney.id,
+        'isDeleted': false,
+        'deletedByName': null,
+        'deletedAt': null,
+      });
+    } else {
+      await ref.set(
+        FarmEntry(
+          id: id,
+          date: date,
+          side: FarmSide.weOweHim,
+          reason: FarmReason.milkMoney,
+          amount: amount,
+          note: note,
+          buyerName: buyerName.trim(),
+          byName: actor.name,
+          createdAt: DateTime.now(),
+        ).toMap(),
+      );
+    }
+
+    await Log.write(
+      actor,
+      LogKind.transaction,
+      'his khaata milk of ${fmtDate(date)} — $note = ${rs(amount)}',
+      refType: 'partnerFarm',
+      refId: id,
+    );
   }
 
   /// Settling up: rupees changing hands, written in both places.
