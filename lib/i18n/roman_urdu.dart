@@ -2012,4 +2012,16 @@ const Map<String, String> romanUrdu = {
   'From %s — %s': '%s se — %s',
 
   'his %s · ours %s': 'us ka %s · hamara %s',
+
+  // Lena-dena: dono farm alag alag aur mila kar.
+  '%s of it is his': 'is me se %s us ka hai',
+  'To collect, both farms': 'Wasool karna hai, dono farm',
+  'To pay, both farms': 'Dena hai, dono farm',
+  'The farm\'s own': 'Farm ka apna',
+  'The farm collects all of it from the buyer. His part goes onto his account the moment it lands.':
+      'Farm poora buyer se wasool karta hai. Jaise hi aata hai, us ka hissa us '
+      'ke khaate par chala jata hai.',
+  'The farm settles all of it with the supplier. His part he owes back, and is already on his account.':
+      'Farm poora supplier ko ada karta hai. Us ka hissa wo wapas dega, aur wo '
+      'pehle se us ke khaate par hai.',
 };

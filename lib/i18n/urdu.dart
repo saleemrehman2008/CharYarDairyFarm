@@ -2155,4 +2155,16 @@ const Map<String, String> urduScript = {
   'From %s — %s': '%s سے — %s',
 
   'his %s · ours %s': 'اُس کا %s · ہمارا %s',
+
+  // لین دین: دونوں فارم الگ الگ اور ملا کر۔
+  '%s of it is his': 'اِس میں سے %s اُس کا ہے',
+  'To collect, both farms': 'وصول کرنا ہے، دونوں فارم',
+  'To pay, both farms': 'دینا ہے، دونوں فارم',
+  'The farm\'s own': 'فارم کا اپنا',
+  'The farm collects all of it from the buyer. His part goes onto his account the moment it lands.':
+      'فارم پورا خریدار سے وصول کرتا ہے۔ جیسے ہی آتا ہے، اُس کا حصہ اُس کے '
+      'کھاتے پر چلا جاتا ہے۔',
+  'The farm settles all of it with the supplier. His part he owes back, and is already on his account.':
+      'فارم پورا سپلائر کو ادا کرتا ہے۔ اُس کا حصہ وہ واپس دے گا، اور وہ پہلے '
+      'سے اُس کے کھاتے پر ہے۔',
 };

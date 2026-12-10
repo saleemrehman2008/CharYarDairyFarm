@@ -1098,6 +1098,8 @@ class FarmStore extends ChangeNotifier implements RoundData {
     cash: books.cash,
     receivable: books.receivable,
     payable: books.payable,
+    receivableOther: books.receivableOther,
+    payableOther: books.payableOther,
     withRider: cashWithRiders,
     paidOut: paidToFounders,
     securitiesHeld: securitiesHeld,

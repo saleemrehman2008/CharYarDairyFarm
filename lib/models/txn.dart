@@ -821,6 +821,30 @@ class Txn {
     return left > 0 ? left : 0;
   }
 
+  /// How much of what is still owed on this entry is the other farm's.
+  ///
+  /// Shared in the same proportion as the row itself, because nothing
+  /// about a part payment says which farm's share it came against. A
+  /// buyer who settles half a bill for two farms' milk has settled half
+  /// of each, and the farm cannot hand the other farm its whole share
+  /// out of half a payment nor hold all of it back out of the same.
+  ///
+  /// Zero on everything that is not shared, which is almost every row,
+  /// and zero once the entry is settled.
+  num get otherOutstanding {
+    if (otherAmount <= 0 || amount <= 0) return 0;
+    final left = outstanding;
+    if (left <= 0) return 0;
+    if (left >= amount) return otherAmount;
+    return (otherAmount * (left / amount)).round();
+  }
+
+  /// The farm's own part of what is still owed on it.
+  num get ourOutstanding {
+    final ours = outstanding - otherOutstanding;
+    return ours > 0 ? ours : 0;
+  }
+
   /// Something has been taken against it, but not all of it.
   bool get partlyPaid => paidSoFar > 0 && outstanding > 0;
 

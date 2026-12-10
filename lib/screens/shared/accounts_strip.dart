@@ -243,7 +243,13 @@ class _Account extends StatelessWidget {
                   label: l.t('Still to come in'),
                   value: rs(store.money.receivable),
                   tone: T.moneyIn,
-                  note: l.t('Sold and not yet paid for'),
+                  // The whole of it is what the farm chases, and part
+                  // of it stops being the farm's the moment it lands.
+                  // Said on the tile rather than only inside, because
+                  // this is the figure somebody quotes across a table.
+                  note: store.money.receivableOther > 0
+                      ? l.t2('%s of it is his', rs(store.money.receivableOther))
+                      : l.t('Sold and not yet paid for'),
                   onTap: () => _open(context, null, AccountsFilter.receivable),
                 ),
               ),
@@ -253,7 +259,9 @@ class _Account extends StatelessWidget {
                   label: l.t('Still to go out'),
                   value: rs(store.money.payable),
                   tone: T.moneyOut,
-                  note: l.t('Bought and not yet paid for'),
+                  note: store.money.payableOther > 0
+                      ? l.t2('%s of it is his', rs(store.money.payableOther))
+                      : l.t('Bought and not yet paid for'),
                   onTap: () => _open(context, null, AccountsFilter.payable),
                 ),
               ),

@@ -308,22 +308,58 @@ class _AccountsScreenState extends State<AccountsScreen> {
               RegCard(
                 stripe: T.accent600,
                 wash: T.accent600.withValues(alpha: 0.06),
-                child: Text(
-                  _filter == AccountsFilter.sales
-                      ? l.t2(
-                          'The entries below are the whole sale. %s of it is '
-                          'the other farm\'s milk and is not in the figure '
-                          'above — the farm collected it and owes it on.',
-                          rs(books.otherFarmMilk),
-                        )
-                      : l.t2(
-                          'The entries below are the whole bill. %s of it is '
-                          'the other farm\'s and is not in the figure above — '
-                          'the farm paid it and he owes it back.',
-                          rs(books.otherFarmSpent),
-                        ),
-                  style: T.body,
-                ),
+                child: switch (_filter) {
+                  AccountsFilter.sales => Text(
+                    l.t2(
+                      'The entries below are the whole sale. %s of it is '
+                      'the other farm\'s milk and is not in the figure '
+                      'above — the farm collected it and owes it on.',
+                      rs(books.otherFarmMilk),
+                    ),
+                    style: T.body,
+                  ),
+
+                  // Both farms' money, said as three figures rather
+                  // than one. The farm chases the whole of it from the
+                  // buyer, so the whole of it is the figure that
+                  // matters at the gate — but only part of it will
+                  // still be the farm's once it is in hand, and a page
+                  // that shows one of those two numbers makes a liar
+                  // of whichever reading somebody came with.
+                  AccountsFilter.receivable => _Split(
+                    whole: books.receivable,
+                    ours: books.receivableOurs,
+                    his: books.receivableOther,
+                    wholeLabel: l.t('To collect, both farms'),
+                    oursLabel: l.t('The farm\'s own'),
+                    note: l.t(
+                      'The farm collects all of it from the buyer. His '
+                      'part goes onto his account the moment it lands.',
+                    ),
+                  ),
+
+                  AccountsFilter.payable => _Split(
+                    whole: books.payable,
+                    ours: books.payableOurs,
+                    his: books.payableOther,
+                    wholeLabel: l.t('To pay, both farms'),
+                    oursLabel: l.t('The farm\'s own'),
+                    note: l.t(
+                      'The farm settles all of it with the supplier. His '
+                      'part he owes back, and is already on his account.',
+                    ),
+                  ),
+
+                  _ => Text(
+                    l.t2(
+                      'The entries below are the whole bill. %s of it is '
+                      'the other farm\'s and is not in the figure above — '
+                      'the farm paid it and he owes it back.',
+                      rs(books.otherFarmSpent),
+                    ),
+                    style: T.body,
+                  ),
+                },
               ),
             ],
 
@@ -1031,6 +1067,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
   bool _otherFarmShows(Books books) {
     if (_party != null || _category != null) return false;
     if (_filter == AccountsFilter.sales) return books.otherFarmMilk > 0;
+    // What is still to collect and still to pay is shared the same way
+    // the sale and the bill behind it were. The farm will collect the
+    // whole of one and pay the whole of the other, and part of each
+    // belongs to the other farm all the way through.
+    if (_filter == AccountsFilter.receivable) {
+      return books.receivableOther > 0;
+    }
+    if (_filter == AccountsFilter.payable) return books.payableOther > 0;
     final costs =
         _filter == AccountsFilter.expenses || _filter == AccountsFilter.running;
     return costs && books.otherFarmSpent > 0;
@@ -3991,4 +4035,77 @@ class _NameRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One figure the farm acts on, and the two it is really made of.
+///
+/// Both farms sell through one gate and buy on one bill, so what is still
+/// to collect and still to pay are each two farms' money in one number.
+/// The whole is what the farm chases or settles; the farm's own is what
+/// is left when the other farm has been squared. Neither of those two is
+/// the answer on its own, and a page that shows only one makes a liar of
+/// whichever reading somebody came with.
+class _Split extends StatelessWidget {
+  const _Split({
+    required this.whole,
+    required this.ours,
+    required this.his,
+    required this.wholeLabel,
+    required this.oursLabel,
+    required this.note,
+  });
+
+  final num whole;
+  final num ours;
+  final num his;
+  final String wholeLabel;
+  final String oursLabel;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.watch<Session>().settings.partnerFarmName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SplitRow(label: wholeLabel, value: whole, strong: true),
+        const SizedBox(height: 5),
+        _SplitRow(label: oursLabel, value: ours),
+        const SizedBox(height: 5),
+        _SplitRow(label: name, value: his, tone: T.accent600),
+        const SizedBox(height: 8),
+        Text(note, style: T.meta),
+      ],
+    );
+  }
+}
+
+class _SplitRow extends StatelessWidget {
+  const _SplitRow({
+    required this.label,
+    required this.value,
+    this.strong = false,
+    this.tone,
+  });
+
+  final String label;
+  final num value;
+  final bool strong;
+  final Color? tone;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          label,
+          style: strong ? T.body : T.meta.copyWith(color: tone ?? T.n600),
+        ),
+      ),
+      Text(
+        rs(value),
+        style: strong ? T.num22 : T.body.copyWith(color: tone ?? T.text),
+      ),
+    ],
+  );
 }

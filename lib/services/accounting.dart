@@ -93,7 +93,18 @@ class Books {
            .fold<num>(0, (a, t) => a + t.outstanding),
        payable = unpaidTxns
            .where((t) => t.isPayable)
-           .fold<num>(0, (a, t) => a + t.outstanding);
+           .fold<num>(0, (a, t) => a + t.outstanding),
+       // The other farm's share inside each of those two, in the same
+       // place everything else of his sits: inside the parent figure,
+       // never on top of it. The farm will collect the whole of what is
+       // owed and pay the whole of what it owes — but it is not all the
+       // farm's, and the two of them settle on what is left.
+       receivableOther = unpaidTxns
+           .where((t) => t.isReceivable)
+           .fold<num>(0, (a, t) => a + t.otherOutstanding),
+       payableOther = unpaidTxns
+           .where((t) => t.isPayable)
+           .fold<num>(0, (a, t) => a + t.otherOutstanding);
 
   final String monthId;
 
@@ -194,6 +205,27 @@ class Books {
 
   /// Outstanding across every month, not just this one.
   final num receivable;
+
+  /// How much of [receivable] is the other farm's milk money, which the
+  /// farm will be holding for him the moment the buyer pays.
+  final num receivableOther;
+
+  /// How much of [payable] is the other farm's share of a bill the farm
+  /// will settle whole and then take back off him.
+  final num payableOther;
+
+  /// What is still to collect that is the farm's own.
+  num get receivableOurs {
+    final ours = receivable - receivableOther;
+    return ours > 0 ? ours : 0;
+  }
+
+  /// What is still to pay that is the farm's own.
+  num get payableOurs {
+    final ours = payable - payableOther;
+    return ours > 0 ? ours : 0;
+  }
+
   final num payable;
 
   /// What it cost to run the farm this month — feed, salaries, bills, vet.
@@ -1540,6 +1572,8 @@ class MoneySummary {
     required this.cash,
     required this.receivable,
     required this.payable,
+    this.receivableOther = 0,
+    this.payableOther = 0,
     this.withRider = 0,
     this.paidOut = 0,
     this.otherIncome = 0,
@@ -1624,6 +1658,17 @@ class MoneySummary {
   /// Owed to the farm, and owed by it.
   final num receivable;
   final num payable;
+
+  /// How much of [receivable] and [payable] is the other farm's, inside
+  /// each figure rather than on top of it. Zero where no other farm runs.
+  final num receivableOther;
+  final num payableOther;
+
+  /// What is still to collect and still to pay that is the farm's own.
+  num get receivableOurs =>
+      receivable - receivableOther > 0 ? receivable - receivableOther : 0;
+  num get payableOurs =>
+      payable - payableOther > 0 ? payable - payableOther : 0;
 
   /// Taken at a door and not yet handed in. Owed to the farm by its own
   /// rider, which is why it sits beside [receivable] rather than in [cash].
