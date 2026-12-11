@@ -2045,4 +2045,13 @@ const Map<String, String> romanUrdu = {
   'Marked for a month he has none of':
       'Aise mahine per lagi hai jo us ka hai hi nahi',
   'marked for %s — not counted here': '%s per lagi hai — yahan gini nahi gai',
+  'To pay out': 'Dena hai',
+  'To take back': 'Lena hai',
+  'his milk the farm collected for him': 'us ka doodh jo farm ne wasool kiya',
+  'feed, rent, the advance — what the farm laid out':
+      'feed, kiraya, advance — jo farm ne diya',
+  'The two cancel out — nothing to move either way.':
+      'Dono barabar hain — kisi taraf kuch nahi jana.',
+  'After that, the farm hands %s this much': 'Us k baad farm %s ko itna dega',
+  'After that, %s hands the farm this much': 'Us k baad %s farm ko itna dega',
 };

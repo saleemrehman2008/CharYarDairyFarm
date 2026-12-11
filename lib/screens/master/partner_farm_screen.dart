@@ -84,6 +84,12 @@ class PartnerFarmScreen extends StatelessWidget {
               _Balance(account: account),
               const SizedBox(height: T.gap),
 
+              // The two sides beside each other, before anything else.
+              // What a settlement comes to is the hero above; what the
+              // account is made of is this.
+              _InOut(account: account),
+              const SizedBox(height: T.gap),
+
               // Settling up, which is the only thing on this page that
               // moves the farm's cash. Every other line is a fact about
               // what the two farms owe each other; these two are rupees
@@ -108,17 +114,19 @@ class PartnerFarmScreen extends StatelessWidget {
                   ),
                 )
               else
-                // Month by month, each with what it came to.
+                // Ten days at a time, each with what it came to.
                 //
-                // Sixty-five days of his milk run down this page as one
-                // flat list, and a flat list is read by scrolling until
-                // something looks familiar. The farm asked to be able to
-                // sit down with it — and sitting down with an account
-                // means asking what a month came to, which a list that
-                // does not break anywhere cannot answer.
-                for (final month in monthsOf(account.entries)) ...[
-                  _MonthHead(month: month, name: name),
-                  for (final e in month.entries) _Line(entry: e, name: name),
+                // A hundred and twenty days of his milk run down this page
+                // as one flat list, and a flat list is read by scrolling
+                // until something looks familiar. The farm settles with him
+                // in tens — the 1st to the 10th, the 11th to the 20th, the
+                // 21st to the end — so that is where the page breaks, and
+                // each break prints a figure the farm actually has to pay
+                // or collect. A month was the wrong break: it holds three
+                // settlements and prints a figure that is none of them.
+                for (final run in runsOf(account.entries)) ...[
+                  _RunHead(run: run, name: name),
+                  for (final e in run.entries) _Line(entry: e, name: name),
                   const SizedBox(height: 10),
                 ],
               const SizedBox(height: 80),
@@ -184,6 +192,112 @@ class _Balance extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The two sides of his account, side by side, the way a ledger shows them.
+///
+/// The hero above prints one figure — what the two farms come to between
+/// them — and one figure is what a settlement is, not what an account is.
+/// The farm asked for the two halves beside each other, the way its own
+/// accounts page shows them: what has to be paid out to him, and what has
+/// to be collected back off him. The net below is the two subtracted, and
+/// saying which way it points in words means nobody has to work out what a
+/// minus sign in front of a rupee figure meant.
+class _InOut extends StatelessWidget {
+  const _InOut({required this.account});
+
+  final FarmAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final out = account.weOwe;
+    final back = account.heOwes;
+    final net = account.balance;
+    final name = account.name;
+
+    return RegCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _Half(
+                  label: l.t('To pay out'),
+                  what: l.t('his milk the farm collected for him'),
+                  value: rs(out),
+                  tone: T.moneyDue,
+                ),
+              ),
+              Container(width: T.hairline, height: 54, color: T.n200),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _Half(
+                  label: l.t('To take back'),
+                  what: l.t('feed, rent, the advance — what the farm laid out'),
+                  value: rs(back),
+                  tone: T.moneyGet,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  net == 0
+                      ? l.t('The two cancel out — nothing to move either way.')
+                      : net > 0
+                      ? l.t2('After that, the farm hands %s this much', name)
+                      : l.t2('After that, %s hands the farm this much', name),
+                  style: T.body,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                rs(net.abs()),
+                style: T.num22.copyWith(
+                  color: net == 0
+                      ? T.n600
+                      : (net > 0 ? T.moneyDue : T.moneyGet),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One side of the box above.
+class _Half extends StatelessWidget {
+  const _Half({
+    required this.label,
+    required this.what,
+    required this.value,
+    required this.tone,
+  });
+
+  final String label;
+  final String what;
+  final String value;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Kicker(label),
+      const SizedBox(height: 4),
+      Text(value, style: T.num26.copyWith(color: tone)),
+      const SizedBox(height: 2),
+      Text(what, style: T.meta.copyWith(color: T.n600)),
+    ],
+  );
 }
 
 /// Settling up: the rupees actually changing hands.
@@ -651,12 +765,38 @@ class _EntrySheetState extends State<_EntrySheet> {
 }
 
 /// One month of his account, and what it came to.
-class FarmMonth {
-  const FarmMonth({required this.id, required this.entries});
+/// A ten-day run of his account, the way the khaata is settled.
+///
+/// The farm settles with him in tens — the 1st to the 10th, the 11th to
+/// the 20th, the 21st to whatever the month ends on — and that is how it
+/// reads the account back. A month was the wrong break: it holds three
+/// settlements, so the one figure a month printed was a figure the farm
+/// never has to pay or collect.
+class FarmRun {
+  const FarmRun({required this.id, required this.entries});
 
-  /// '2026-11'.
+  /// '2026-11-1' for the first ten days of November, '-2' for the second,
+  /// '-3' for the last. Padded, so sorting the string sorts the dates.
   final String id;
   final List<FarmEntry> entries;
+
+  /// Which third of the month this is: 1, 2 or 3.
+  int get part => int.parse(id.split('-').last);
+
+  int get year => int.parse(id.split('-')[0]);
+  int get month => int.parse(id.split('-')[1]);
+
+  /// The first day the run covers.
+  DateTime get from =>
+      DateTime(year, month, part == 1 ? 1 : (part == 2 ? 11 : 21));
+
+  /// The last day it covers — the 10th, the 20th, or whatever the month
+  /// ends on, which is not always the 30th.
+  DateTime get to => part == 1
+      ? DateTime(year, month, 10)
+      : part == 2
+      ? DateTime(year, month, 20)
+      : DateTime(year, month + 1, 0);
 
   num get weOwe => entries
       .where((e) => !e.isDeleted && e.side == FarmSide.weOweHim)
@@ -666,33 +806,38 @@ class FarmMonth {
       .where((e) => !e.isDeleted && e.side == FarmSide.heOwesUs)
       .fold<num>(0, (a, e) => a + e.amount);
 
-  /// What the month moved the account by, one way or the other.
+  /// What the run moved the account by, one way or the other.
   num get net => weOwe - heOwes;
 }
 
-/// His account broken into months, newest first, each month's own lines
-/// left in the order the account already had them.
-List<FarmMonth> monthsOf(List<FarmEntry> entries) {
+/// Which third of its month a day falls in.
+int runPartOf(int day) => day <= 10 ? 1 : (day <= 20 ? 2 : 3);
+
+/// His account broken into ten-day runs, newest first, each run's own
+/// lines left in the order the account already had them.
+List<FarmRun> runsOf(List<FarmEntry> entries) {
   final by = <String, List<FarmEntry>>{};
   for (final e in entries) {
-    final id = '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}';
+    final id =
+        '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}'
+        '-${runPartOf(e.date.day)}';
     (by[id] ??= []).add(e);
   }
   final ids = by.keys.toList()..sort((a, b) => b.compareTo(a));
-  return [for (final id in ids) FarmMonth(id: id, entries: by[id]!)];
+  return [for (final id in ids) FarmRun(id: id, entries: by[id]!)];
 }
 
-/// A month's name, and what it did to the account.
-class _MonthHead extends StatelessWidget {
-  const _MonthHead({required this.month, required this.name});
+/// A run's dates, and what it did to the account.
+class _RunHead extends StatelessWidget {
+  const _RunHead({required this.run, required this.name});
 
-  final FarmMonth month;
+  final FarmRun run;
   final String name;
 
   @override
   Widget build(BuildContext context) {
     final l = L.of(context);
-    final net = month.net;
+    final net = run.net;
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 4),
       child: Row(
@@ -702,9 +847,18 @@ class _MonthHead extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(monthName(month.id), style: T.title),
+                // Two numbers, a dash and a month name. Nothing here is
+                // a word, so nothing here goes through the words table:
+                // the month name arrives already in the reader's own
+                // language and the days are digits in every one of them.
                 Text(
-                  l.t3('his %s · ours %s', rs(month.weOwe), rs(month.heOwes)),
+                  '${run.from.day}–${run.to.day} '
+                  '${monthName('${run.year}-'
+                  '${run.month.toString().padLeft(2, '0')}')}',
+                  style: T.title,
+                ),
+                Text(
+                  l.t3('his %s · ours %s', rs(run.weOwe), rs(run.heOwes)),
                   style: T.meta,
                 ),
               ],

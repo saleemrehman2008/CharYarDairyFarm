@@ -2188,4 +2188,13 @@ const Map<String, String> urduScript = {
   'Marked for a month he has none of':
       'ایسے مہینے پر لگی ہے جو اُس کا ہے ہی نہیں',
   'marked for %s — not counted here': '%s پر لگی ہے — یہاں گنی نہیں گئی',
+  'To pay out': 'دینا ہے',
+  'To take back': 'لینا ہے',
+  'his milk the farm collected for him': 'اس کا دودھ جو فارم نے وصول کیا',
+  'feed, rent, the advance — what the farm laid out':
+      'فیڈ، کرایہ، ایڈوانس — جو فارم نے دیا',
+  'The two cancel out — nothing to move either way.':
+      'دونوں برابر ہیں — کسی طرف کچھ نہیں جانا۔',
+  'After that, the farm hands %s this much': 'اس کے بعد فارم %s کو اتنا دے گا',
+  'After that, %s hands the farm this much': 'اس کے بعد %s فارم کو اتنا دے گا',
 };
