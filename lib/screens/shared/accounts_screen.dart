@@ -155,6 +155,22 @@ class AccountsScreen extends StatefulWidget {
   State<AccountsScreen> createState() => _AccountsScreenState();
 }
 
+/// Whose money a figure on this page is counting.
+///
+/// Both farms' milk goes out on one round and comes back as one sale, so
+/// every figure built on those sales can be read three ways. Naming the
+/// three and making the reader pick one is the only way the page can be
+/// sure which reading he left with.
+enum _Whose {
+  both('Both farms'),
+  ours('Char Yar only'),
+  his('The other farm only');
+
+  const _Whose(this.label);
+
+  final String label;
+}
+
 class _AccountsScreenState extends State<AccountsScreen> {
   late AccountsFilter _filter = widget.initialFilter;
 
@@ -167,6 +183,24 @@ class _AccountsScreenState extends State<AccountsScreen> {
   /// move you off the tab you were reading.
   late String? _party = widget.initialParty;
   String? _category;
+
+  /// Whose money the page is counting: both farms' together, the farm's
+  /// own, or the other farm's.
+  ///
+  /// A sale on the round is one trade and two farms' milk. The buyer owes
+  /// the whole of it, so the whole of it is what the farm chases at the
+  /// gate — but only part of it stays the farm's once it is in hand. A
+  /// page that showed one of those two figures without saying which made
+  /// a liar of whoever came to it with the other reading in his head.
+  _Whose _whose = _Whose.both;
+
+  /// Narrowed to one ten-day run, or null for all of them.
+  ///
+  /// The farm settles in tens — the 1st to the 10th, the 11th to the 20th,
+  /// the 21st to whatever the month ends on. Asked what a buyer took in the
+  /// first ten days of December, a page that only breaks by month cannot
+  /// answer, and the farm was adding a column of rows by eye to find out.
+  String? _run;
 
   String? _busyId;
 
@@ -208,7 +242,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<FarmStore>();
-    final isMaster = context.watch<Session>().role == Role.master;
+    final session = context.watch<Session>();
+    final isMaster = session.role == Role.master;
     final l = L.of(context);
     final books = store.books;
 
@@ -427,6 +462,99 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
             const SizedBox(height: 12),
 
+            // The ten-day runs the farm settles in, and whose milk a
+            // figure is counting.
+            //
+            // Both of these only exist where the other farm does. On a
+            // farm that shares nothing with anybody every figure on this
+            // page is already the only reading there is, and a row of
+            // chips offering to narrow it to the farm's own would be two
+            // taps to arrive back where the reader started.
+            if (session.features.partnerFarm) ...[
+              // Which ten days. Offered from the runs the rows actually
+              // have, newest first — a run nothing happened in is not a
+              // run worth a chip, and a fixed list of them would offer
+              // months the books have never reached.
+              Builder(
+                builder: (context) {
+                  final runs = _runsIn(_rows(everything, store));
+                  if (runs.length < 2) return const SizedBox.shrink();
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 7),
+                          child: _FilterChip(
+                            label: l.t('All of it'),
+                            tone: T.n600,
+                            selected: _run == null,
+                            onTap: () => setState(() => _run = null),
+                          ),
+                        ),
+                        for (final id in runs)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 7),
+                            child: _FilterChip(
+                              label: runLabel(id, short: true),
+                              tone: T.n700,
+                              selected: _run == id,
+                              onTap: () => setState(() => _run = id),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+
+              // Whose milk. Three readings of one round, named, so the
+              // one somebody leaves with is the one he picked.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final w in _Whose.values)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 7),
+                        child: _FilterChip(
+                          label: w == _Whose.his
+                              ? l.t2(
+                                  '%s only',
+                                  session.settings.partnerFarmName,
+                                )
+                              : l.t(w.label),
+                          tone: switch (w) {
+                            _Whose.both => T.n700,
+                            _Whose.ours => T.moneyIn,
+                            _Whose.his => T.accent600,
+                          },
+                          selected: w == _whose,
+                          onTap: () => setState(() => _whose = w),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // All three figures at once, whichever chip is pressed.
+              //
+              // The chips answer "show me his"; this answers "and how
+              // does that sit against ours" without a second press. Four
+              // partners read this page, and a figure that can only be
+              // compared by tapping is a figure two of them will compare
+              // from memory.
+              _ThreeWays(
+                rows: ledgerOrder(_narrowButWhose(_rows(everything, store))),
+                chosen: _whose,
+                otherName: session.settings.partnerFarmName,
+                onPick: (w) => setState(() => _whose = w),
+              ),
+              const SizedBox(height: 12),
+            ],
+
             // One customer's whole account, the moment a name is picked.
             if (_party != null) ...[
               _PartyCard(
@@ -581,6 +709,40 @@ class _AccountsScreenState extends State<AccountsScreen> {
   /// found almost nothing — every milk sale he took at the gate has Urooj
   /// Dairy Shop against it and him only as the handler. Twenty entries
   /// through his hands and the page said none.
+  /// The ten-day runs the rows actually fall in, newest first.
+  ///
+  /// Taken from the rows rather than from a calendar: a run nothing
+  /// happened in is not worth a chip, and a fixed list would offer months
+  /// the books have never reached.
+  List<String> _runsIn(List<Txn> rows) {
+    final ids = <String>{};
+    for (final t in _narrowButRun(rows)) {
+      ids.add(runIdOf(t.date));
+    }
+    final out = ids.toList()..sort((a, b) => b.compareTo(a));
+    return out.length > 14 ? out.sublist(0, 14) : out;
+  }
+
+  /// Narrowed by everything except which ten days — which is what the run
+  /// chips have to be built from, or picking one run would leave only that
+  /// run on offer and there would be no way back to the others.
+  List<Txn> _narrowButRun(List<Txn> rows) => rows
+      .where(
+        (t) =>
+            _party == null ||
+            partyKey(t.party) == partyKey(_party!) ||
+            partyKey(t.handledBy) == partyKey(_party!),
+      )
+      .where((t) => _category == null || t.category == _category)
+      .toList();
+
+  /// Narrowed by everything except whose milk — which is what the three
+  /// figures are worked out from, so that all three are on the same rows
+  /// and the two small ones really do add up to the big one.
+  List<Txn> _narrowButWhose(List<Txn> rows) => _narrowButRun(
+    rows,
+  ).where((t) => _run == null || runIdOf(t.date) == _run).toList();
+
   List<Txn> _narrow(List<Txn> rows) => rows
       .where(
         (t) =>
@@ -589,6 +751,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
             partyKey(t.handledBy) == partyKey(_party!),
       )
       .where((t) => _category == null || t.category == _category)
+      .where((t) => _run == null || runIdOf(t.date) == _run)
+      // A row with nothing on the chosen side is not a small row on it;
+      // it is not on it at all, and leaving it in the list under a total
+      // it adds nothing to is how a list stops matching its own figure.
+      .where(
+        (t) => switch (_whose) {
+          _Whose.both => true,
+          _Whose.ours => t.ourAmount > 0,
+          _Whose.his => t.otherAmount > 0,
+        },
+      )
       .toList();
 
   /// The names on the books, and after them anybody who has only ever
@@ -1051,7 +1224,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
         continue;
       }
       final amount = take == null ? t.amount : whole[take] ?? t.amount;
-      total += signed && !t.type.isIncoming ? -amount : amount;
+      // A handful of money is not shared: it is rupees that arrived, and
+      // whose milk they were owed for is a fact about the entries behind
+      // it, not about the handful. So only a trade is cut in two here.
+      final shown = switch (_whose) {
+        _Whose.both => amount,
+        _Whose.ours => take == null ? t.ourAmount : amount,
+        _Whose.his => take == null ? t.otherAmount : 0,
+      };
+      total += signed && !t.type.isIncoming ? -shown : shown;
     }
     return (total: total, entries: entries, payments: payments);
   }
@@ -2246,6 +2427,28 @@ class _LedgerRow extends StatelessWidget {
                   style: T.meta,
                   maxLines: 2,
                 ),
+                // A row both farms are in, saying so on its own face.
+                //
+                // The figure on the right is the whole trade, because the
+                // whole trade is what the buyer owes and what the farm
+                // chases at the gate. Part of it was never the farm's, and
+                // a row that carried one figure and no word about the
+                // other was a row two partners could read two ways and
+                // both be sure they were right.
+                if (txn.otherAmount > 0)
+                  Text(
+                    l.t4(
+                      'ours %s · %s %s',
+                      rs(txn.ourAmount),
+                      context.watch<Session>().settings.partnerFarmName,
+                      rs(txn.otherAmount),
+                    ),
+                    style: T.meta.copyWith(
+                      color: T.accent700,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
                 // An entry for a day gone by, written later. Said on the row
                 // itself rather than only inside it, because the farm reads
                 // this list down a day at a time and an entry that was not
@@ -4107,5 +4310,138 @@ class _SplitRow extends StatelessWidget {
         style: strong ? T.num22 : T.body.copyWith(color: tone ?? T.text),
       ),
     ],
+  );
+}
+
+/// All three readings of the rows on screen, side by side.
+///
+/// The chips above narrow the page to one of them. This says what the
+/// other two come to without a second press, and prints the two small
+/// figures beside the one they add up to — so a reader who came for the
+/// farm's own share can see at a glance what of it is not the farm's,
+/// and nobody has to hold one figure in his head while he taps for the
+/// next.
+///
+/// Tapping a column picks it, so this is a second way to work the chips
+/// rather than a thing to read and then reach past.
+class _ThreeWays extends StatelessWidget {
+  const _ThreeWays({
+    required this.rows,
+    required this.chosen,
+    required this.otherName,
+    required this.onPick,
+  });
+
+  final List<Txn> rows;
+  final _Whose chosen;
+  final String otherName;
+  final ValueChanged<_Whose> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+
+    num both = 0;
+    num ours = 0;
+    num his = 0;
+    for (final t in rows) {
+      if (t.isDeleted) continue;
+      both += t.amount;
+      ours += t.ourAmount;
+      his += t.otherAmount;
+    }
+
+    // Nothing shared in what is on screen means there is nothing here to
+    // tell apart, and three columns saying the same figure twice and zero
+    // once is three columns of noise.
+    if (his <= 0) return const SizedBox.shrink();
+
+    return RegCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Kicker(l.t('What is on this page, three ways')),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _Way(
+                  label: l.t('Char Yar'),
+                  value: rs(ours),
+                  tone: T.moneyIn,
+                  on: chosen == _Whose.ours,
+                  onTap: () => onPick(_Whose.ours),
+                ),
+              ),
+              Expanded(
+                child: _Way(
+                  label: otherName,
+                  value: rs(his),
+                  tone: T.accent600,
+                  on: chosen == _Whose.his,
+                  onTap: () => onPick(_Whose.his),
+                ),
+              ),
+              Expanded(
+                child: _Way(
+                  label: l.t('Both'),
+                  value: rs(both),
+                  tone: T.n900,
+                  on: chosen == _Whose.both,
+                  onTap: () => onPick(_Whose.both),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One of the three columns above.
+class _Way extends StatelessWidget {
+  const _Way({
+    required this.label,
+    required this.value,
+    required this.tone,
+    required this.on,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final Color tone;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(T.radiusSm),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: T.meta.copyWith(
+              color: on ? tone : T.n600,
+              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: T.num22.copyWith(color: on ? tone : T.n700),
+          ),
+        ],
+      ),
+    ),
   );
 }

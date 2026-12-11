@@ -786,17 +786,10 @@ class FarmRun {
   int get year => int.parse(id.split('-')[0]);
   int get month => int.parse(id.split('-')[1]);
 
-  /// The first day the run covers.
-  DateTime get from =>
-      DateTime(year, month, part == 1 ? 1 : (part == 2 ? 11 : 21));
-
-  /// The last day it covers — the 10th, the 20th, or whatever the month
-  /// ends on, which is not always the 30th.
-  DateTime get to => part == 1
-      ? DateTime(year, month, 10)
-      : part == 2
-      ? DateTime(year, month, 20)
-      : DateTime(year, month + 1, 0);
+  /// The first day the run covers, and the last. Worked out beside every
+  /// other date helper, so the break is written once in the app.
+  DateTime get from => runFrom(id);
+  DateTime get to => runTo(id);
 
   num get weOwe => entries
       .where((e) => !e.isDeleted && e.side == FarmSide.weOweHim)
@@ -810,18 +803,12 @@ class FarmRun {
   num get net => weOwe - heOwes;
 }
 
-/// Which third of its month a day falls in.
-int runPartOf(int day) => day <= 10 ? 1 : (day <= 20 ? 2 : 3);
-
 /// His account broken into ten-day runs, newest first, each run's own
 /// lines left in the order the account already had them.
 List<FarmRun> runsOf(List<FarmEntry> entries) {
   final by = <String, List<FarmEntry>>{};
   for (final e in entries) {
-    final id =
-        '${e.date.year}-${e.date.month.toString().padLeft(2, '0')}'
-        '-${runPartOf(e.date.day)}';
-    (by[id] ??= []).add(e);
+    (by[runIdOf(e.date)] ??= []).add(e);
   }
   final ids = by.keys.toList()..sort((a, b) => b.compareTo(a));
   return [for (final id in ids) FarmRun(id: id, entries: by[id]!)];
@@ -851,12 +838,7 @@ class _RunHead extends StatelessWidget {
                 // a word, so nothing here goes through the words table:
                 // the month name arrives already in the reader's own
                 // language and the days are digits in every one of them.
-                Text(
-                  '${run.from.day}–${run.to.day} '
-                  '${monthName('${run.year}-'
-                  '${run.month.toString().padLeft(2, '0')}')}',
-                  style: T.title,
-                ),
+                Text(runLabel(run.id), style: T.title),
                 Text(
                   l.t3('his %s · ours %s', rs(run.weOwe), rs(run.heOwes)),
                   style: T.meta,

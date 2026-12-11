@@ -2054,4 +2054,13 @@ const Map<String, String> romanUrdu = {
       'Dono barabar hain — kisi taraf kuch nahi jana.',
   'After that, the farm hands %s this much': 'Us k baad farm %s ko itna dega',
   'After that, %s hands the farm this much': 'Us k baad %s farm ko itna dega',
+  'All of it': 'Sab kuch',
+  'Both farms': 'Dono farm',
+  'Char Yar only': 'Sirf Char Yar',
+  'The other farm only': 'Sirf dosra farm',
+  '%s only': 'Sirf %s',
+  'What is on this page, three ways': 'Is page per jo hy, teen tarah se',
+  'Char Yar': 'Char Yar',
+  'Both': 'Dono',
+  'ours %s · %s %s': 'humara %s · %s %s',
 };

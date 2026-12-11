@@ -2197,4 +2197,13 @@ const Map<String, String> urduScript = {
       'دونوں برابر ہیں — کسی طرف کچھ نہیں جانا۔',
   'After that, the farm hands %s this much': 'اس کے بعد فارم %s کو اتنا دے گا',
   'After that, %s hands the farm this much': 'اس کے بعد %s فارم کو اتنا دے گا',
+  'All of it': 'سب کچھ',
+  'Both farms': 'دونوں فارم',
+  'Char Yar only': 'صرف چار یار',
+  'The other farm only': 'صرف دوسرا فارم',
+  '%s only': 'صرف %s',
+  'What is on this page, three ways': 'اس صفحے پر جو ہے، تین طرح سے',
+  'Char Yar': 'چار یار',
+  'Both': 'دونوں',
+  'ours %s · %s %s': 'ہمارا %s · %s %s',
 };
