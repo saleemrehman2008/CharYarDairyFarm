@@ -190,12 +190,29 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           ? DateTime(_when.year, _when.month - 1, 1)
           : DateTime(_when.year, _when.month, 1));
 
-  /// The month on screen, end to end. The farm used to be able to pick a
-  /// run of days instead; it was a second way of saying the same thing and
-  /// it only ever got picked by accident, so a wage is a month again.
-  DateTime get _payStart => DateTime(_wageMonth.year, _wageMonth.month, 1);
+  /// The man this wage is for, where the name on screen is one of the
+  /// crew. Null while nobody is picked, or when the name is somebody who
+  /// is not on the wage list.
+  Employee? get _wageMan => _crew
+      .where((e) => partyKey(e.name) == partyKey(_party.text.trim()))
+      .firstOrNull;
 
-  DateTime get _payEnd => DateTime(_wageMonth.year, _wageMonth.month + 1, 0);
+  /// The run on screen, end to end — his, not the calendar's.
+  ///
+  /// A man taken on the 20th is paid 20th to 19th and the slip reads him
+  /// that way, so the form has to ask on the same run. Asked on the
+  /// calendar month instead, the form would hand over a figure the slip
+  /// never shows, which is the one bug this field exists to stop. With
+  /// nobody picked yet there is no run to ask on, so it falls back to the
+  /// calendar month — and for a man taken on the first they are the same
+  /// thing anyway.
+  DateTime get _payStart =>
+      _wageMan?.cycleEndingIn(_wageMonth).from ??
+      DateTime(_wageMonth.year, _wageMonth.month, 1);
+
+  DateTime get _payEnd =>
+      _wageMan?.cycleEndingIn(_wageMonth).to ??
+      DateTime(_wageMonth.year, _wageMonth.month + 1, 0);
 
   /// What he still owes against advances already drawn — all of them, not
   /// only this month's. An advance is a debt until it is recovered; see
@@ -267,8 +284,8 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     context.read<FarmStore>().ledger,
     who: who.name,
     wageFor: _wageKey,
-    from: DateTime(_wageMonth.year, _wageMonth.month, 1),
-    to: DateTime(_wageMonth.year, _wageMonth.month + 1, 0),
+    from: _payStart,
+    to: _payEnd,
   );
 
   /// The month on screen, as the entry will carry it.

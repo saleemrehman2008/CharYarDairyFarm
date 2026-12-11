@@ -2183,4 +2183,9 @@ const Map<String, String> urduScript = {
   // A month that has not finished yet
   '%s so far · the month is not finished, a whole one is %s':
       '%s اب تک · مہینہ ابھی پورا نہیں ہوا، پورے کا %s بنتا ہے',
+
+  // Wages marked for a month none of his runs is named after
+  'Marked for a month he has none of':
+      'ایسے مہینے پر لگی ہے جو اُس کا ہے ہی نہیں',
+  'marked for %s — not counted here': '%s پر لگی ہے — یہاں گنی نہیں گئی',
 };

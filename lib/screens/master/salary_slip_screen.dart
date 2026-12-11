@@ -412,7 +412,7 @@ class _MonthCard extends StatelessWidget {
 
     return RegCard(
       stripe: tone,
-      onTap: m.pieces > 0 ? onTap : null,
+      onTap: m.opens ? onTap : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -421,6 +421,18 @@ class _MonthCard extends StatelessWidget {
               Expanded(child: Text(monthName(m.key), style: T.cardTitle)),
               Text(rs(m.paid), style: T.num22.copyWith(color: tone)),
             ],
+          ),
+
+          // The days the name covers, written out.
+          //
+          // A man taken on the 20th is paid 20 October to 19 November and
+          // the farm calls that run November. Reading "November" alone,
+          // two people can mean two different stretches of days and both
+          // think they agree — which is the argument this whole page is
+          // here to end before it starts.
+          Text(
+            l.t3('%s to %s', fmtDateFull(m.from), fmtDateFull(m.to)),
+            style: T.meta.copyWith(color: T.n600),
           ),
           const SizedBox(height: 2),
 
@@ -543,6 +555,57 @@ class _MonthCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              ],
+              // Money tagged to a month none of his runs is named
+              // after, shown here rather than counted in.
+              //
+              // His runs are named by the month they end in, so a man
+              // taken on the 20th of October has no October — and a wage
+              // marked "October" before the page read him this way would
+              // have left the page altogether. Counting it into this run
+              // instead would be the app deciding where another man's
+              // money goes. So it is shown, with the month it was tagged
+              // to, for somebody to put right.
+              if (m.strays.isNotEmpty) ...[
+                const Divider(height: 14),
+                Text(
+                  l.t('Marked for a month he has none of'),
+                  style: T.meta.copyWith(color: T.moneyDue),
+                ),
+                const SizedBox(height: 4),
+                for (final p in m.strays)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 62,
+                          child: Text(fmtDate(p.date), style: T.meta),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (p.handOverLine.isNotEmpty)
+                                Text(p.handOverLine, style: T.meta),
+                              Text(
+                                l.t2(
+                                  'marked for %s — not counted here',
+                                  monthName(p.taggedTo ?? ''),
+                                ),
+                                style: T.meta.copyWith(color: T.moneyDue),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          rs(p.amount),
+                          style: T.bodyMid.copyWith(color: T.moneyDue),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
               if (m.advanceOff > 0) ...[
                 const Divider(height: 10),

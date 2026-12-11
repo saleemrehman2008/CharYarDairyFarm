@@ -282,6 +282,29 @@ class Employee {
     return days;
   }
 
+  /// What a run of his own days earned him, on his own reckoning.
+  ///
+  /// The difference of two totals rather than a sum of its own, so a run
+  /// read here and the same run read off [earnedTo] can never disagree —
+  /// which is the whole reason the slip and the settlement now come out
+  /// at one figure instead of two.
+  ///
+  /// Use this and not [payForWindow] wherever the window is a run of his,
+  /// because the two answer different questions: 20 October to 19
+  /// November is one whole wage to him and two part months to the
+  /// calendar.
+  num earnedOver({
+    required DateTime from,
+    required DateTime to,
+    int daysOff = 0,
+  }) {
+    final gross =
+        earnedTo(to) - earnedTo(from.subtract(const Duration(days: 1)));
+    final off = aDayOn(to) * daysOff;
+    final net = gross - off;
+    return net > 0 ? net.round() : 0;
+  }
+
   /// What a run of days has taken off a whole month's pay.
   num cutForWindow({
     required DateTime from,
@@ -296,7 +319,7 @@ class Employee {
   /// The same day of the next month, held to that month's last day: a man
   /// taken on the 31st of January begins his next on the 28th of February,
   /// because there is no 31st to begin it on.
-  static DateTime _nextCycle(DateTime from) {
+  static DateTime nextCycle(DateTime from) {
     final len = DateTime(from.year, from.month + 2, 0).day;
     final day = from.day > len ? len : from.day;
     return DateTime(from.year, from.month + 1, day);
@@ -324,7 +347,7 @@ class Employee {
     // A man is not paid five years in one go, and a loop over his wages
     // should not be the thing that hangs the phone if a date goes wrong.
     for (var guard = 0; guard < 600; guard++) {
-      final next = _nextCycle(cursor);
+      final next = nextCycle(cursor);
       final last = next.subtract(const Duration(days: 1));
       final stop = last.isAfter(end) ? end : last;
 
@@ -574,7 +597,7 @@ num wageToHand({
   num drawn = 0,
   bool wagePaidAlready = false,
 }) {
-  final wage = who.payForWindow(from: from, to: to, daysOff: daysOff);
+  final wage = who.earnedOver(from: from, to: to, daysOff: daysOff);
 
   // Once the wage is on the books the advance has come off it once, and
   // taking it off again would hand him the same deduction twice.

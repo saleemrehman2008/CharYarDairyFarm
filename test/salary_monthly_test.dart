@@ -202,29 +202,48 @@ void main() {
     });
   });
 
+  // A man taken on the 20th is paid 20th to 19th, and the page says so.
+  //
+  // Cut by the calendar instead, his first wage came out as twelve days of
+  // October and a whole November — two lines matching nothing either side
+  // ever said, and no payment landing against them cleanly. The farm:
+  // "19 Nov tk us ki salary Nov me count hogi".
   group('a man taken on partway through a month', () {
-    // 20 October: twelve days of a 31-day month.
     final who = man(joined: DateTime(2026, 10, 20));
     final months = wageMonthsFor(const [], who, upTo: DateTime(2026, 12, 10));
-    final oct = monthOf(months, '2026-10');
 
-    test('October owes him for the days he was here', () {
-      expect(oct.due, who.payForWindow(from: oct.from, to: oct.to));
-      expect(oct.due, lessThan(24000));
+    test('he has no October at all — his first run ends in November', () {
+      expect(months.any((m) => m.key == '2026-10'), isFalse);
     });
 
-    test('it says it is a part month', () {
-      expect(oct.partMonth, isTrue);
-      expect(oct.fullMonth, 24000);
+    test('November runs 20 October to 19 November', () {
+      final nov = monthOf(months, '2026-11');
+      expect(nov.from, DateTime(2026, 10, 20));
+      expect(nov.to, DateTime(2026, 11, 19));
     });
 
-    test('November is a whole month and says so', () {
-      expect(monthOf(months, '2026-11').due, 24000);
-      expect(monthOf(months, '2026-11').partMonth, isFalse);
+    test('and it is a whole wage, not a part of one', () {
+      final nov = monthOf(months, '2026-11');
+      expect(nov.due, 24000);
+      expect(nov.partMonth, isFalse);
+    });
+
+    test('December opens on the 20th of November', () {
+      final dec = monthOf(months, '2026-12');
+      expect(dec.from, DateTime(2026, 11, 20));
+      expect(dec.to, DateTime(2026, 12, 19));
+      expect(dec.running, isTrue);
+      // Twenty-one days of an 800-a-day month, to the tenth.
+      expect(dec.due, 16800);
     });
 
     test('nothing before he joined is on the page', () {
       expect(months.any((m) => m.key == '2026-09'), isFalse);
+      expect(months.every((m) => !m.from.isBefore(who.joinedOn)), isTrue);
+    });
+
+    test('the runs add up to what he has earned', () {
+      expect(wageTotals(months).due, who.earnedTo(DateTime(2026, 12, 10)));
     });
   });
 
@@ -445,17 +464,44 @@ void main() {
     });
 
     test('and on a man taken on partway through', () {
+      // The form asks on his run, because the slip reads him on his run.
+      // Asked on the calendar month instead, the form would hand over a
+      // figure the slip never shows — which is the bug this group exists
+      // to stop, and it had to be chased through a second time when the
+      // slip moved onto his own months.
       final joined = man(joined: DateTime(2026, 10, 20));
-      final oct = monthOf(
+      final nov = monthOf(
         wageMonthsFor(const [], joined, upTo: DateTime(2026, 12, 10)),
-        '2026-10',
+        '2026-11',
       );
+      final run = joined.cycleEndingIn(DateTime(2026, 11, 15));
+      expect(nov.from, run.from);
+      expect(nov.to, run.to);
+      expect(nov.due, joined.earnedOver(from: run.from, to: run.to));
+      expect(wageToHand(who: joined, from: run.from, to: run.to), nov.due);
+    });
+
+    test('and what the form hands over is what the slip says is due', () {
+      // Both of them, end to end, on the man the change was made for.
+      final rafiq = Employee(
+        id: 'r',
+        name: 'Rafiq Jatt',
+        basic: 24000,
+        allowance: 4470,
+        joinedOn: DateTime(2026, 10, 20),
+        wageChanges: [
+          WageFrom(from: DateTime(2026, 11, 20), basic: 24000, allowance: 6000),
+        ],
+        createdAt: DateTime(2026, 10, 20),
+      );
+      final run = rafiq.cycleEndingIn(DateTime(2026, 11, 30));
+      expect(wageToHand(who: rafiq, from: run.from, to: run.to), 28470);
       expect(
-        oct.due,
-        joined.payForWindow(
-          from: DateTime(2026, 10, 1),
-          to: DateTime(2026, 10, 31),
-        ),
+        monthOf(
+          wageMonthsFor(const [], rafiq, upTo: DateTime(2026, 12, 10)),
+          '2026-11',
+        ).due,
+        28470,
       );
     });
   });
@@ -506,6 +552,69 @@ void main() {
         upTo: DateTime(2026, 12, 10),
       );
       expect(monthOf(paid, '2026-12').paid, 5000);
+    });
+  });
+
+  // A wage marked for a month none of his runs is named after.
+  //
+  // His runs are named by the month they end in, so a man taken on the
+  // 20th of October has no October at all. A wage tagged "2026-10" before
+  // the page read him this way matched no run and would have left the page
+  // altogether — money that quietly stops being shown is the one failure
+  // these books cannot survive.
+  group('a wage marked for a month he has none of', () {
+    final who = man(joined: DateTime(2026, 10, 20));
+    final months = wageMonthsFor(
+      [wage(DateTime(2026, 10, 31), 9000, forMonth: '2026-10')],
+      who,
+      upTo: DateTime(2026, 12, 10),
+    );
+
+    test('he still has no October — the run is not invented for it', () {
+      expect(months.any((m) => m.key == '2026-10'), isFalse);
+    });
+
+    test('the money is shown on the run its own date falls in', () {
+      final nov = monthOf(months, '2026-11');
+      expect(nov.strays.length, 1);
+      expect(nov.strays.single.amount, 9000);
+      expect(nov.strays.single.taggedTo, '2026-10');
+    });
+
+    test('and it is not counted into that run', () {
+      // Counting it would be the app deciding where somebody else's money
+      // goes. It is shown so a person can retag it.
+      final nov = monthOf(months, '2026-11');
+      expect(nov.paid, 0);
+      expect(nov.left, 24000);
+    });
+
+    test('the card opens, so the money can actually be seen', () {
+      final nov = monthOf(months, '2026-11');
+      expect(nov.opens, isTrue);
+      expect(nov.untouched, isFalse);
+    });
+
+    test('nothing goes missing — every wage is somewhere on the page', () {
+      final shown = months.fold<num>(
+        0,
+        (a, m) =>
+            a +
+            m.parts.fold<num>(0, (b, p) => b + p.amount) +
+            m.strays.fold<num>(0, (b, p) => b + p.amount),
+      );
+      expect(shown, 9000);
+    });
+
+    test('a wage tagged to a run he does have is counted normally', () {
+      final ok = wageMonthsFor(
+        [wage(DateTime(2026, 11, 30), 9000, forMonth: '2026-11')],
+        who,
+        upTo: DateTime(2026, 12, 10),
+      );
+      final nov = monthOf(ok, '2026-11');
+      expect(nov.paid, 9000);
+      expect(nov.strays, isEmpty);
     });
   });
 }

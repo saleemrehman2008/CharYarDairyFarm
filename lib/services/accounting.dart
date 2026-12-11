@@ -2459,6 +2459,7 @@ class WagePart {
     required this.handOverLine,
     required this.enteredBy,
     required this.carriesItsMonth,
+    this.taggedTo,
   });
 
   final DateTime date;
@@ -2476,11 +2477,20 @@ class WagePart {
   /// December into December. The slip marks those rather than hiding the
   /// guess — see [Txn.wageFor].
   final bool carriesItsMonth;
+
+  /// The month this entry was tagged to, when no run of his is named
+  /// after it.
+  ///
+  /// Set only on a stray — a wage marked for a month that stopped
+  /// existing when the page moved onto his own runs. It is shown with
+  /// the month it was tagged to beside it, because the alternative is
+  /// money that silently leaves the page.
+  final String? taggedTo;
 }
 
 /// One month of one man's wage: what he earned, and what went out against it.
 class WageMonth {
-  const WageMonth({
+  WageMonth({
     required this.key,
     required this.from,
     required this.to,
@@ -2536,6 +2546,13 @@ class WageMonth {
   /// Every piece paid against this month, oldest first.
   final List<WagePart> parts;
 
+  /// Wages tagged to a month none of his runs is named after.
+  ///
+  /// Not counted in [paid] — they are shown so somebody can retag them,
+  /// not quietly folded into a run they may not belong to. Counting them
+  /// would be the app deciding where another man's money goes.
+  final List<WagePart> strays = [];
+
   num get paid => parts.fold<num>(0, (a, p) => a + p.amount);
 
   /// What the farm still has to hand over on this month.
@@ -2560,8 +2577,15 @@ class WageMonth {
   }
 
   bool get settled => left <= 0 && paid > 0;
-  bool get untouched => parts.isEmpty;
+  bool get untouched => parts.isEmpty && strays.isEmpty;
   int get pieces => parts.length;
+
+  /// Whether there is anything to open the card for.
+  ///
+  /// A run with nothing paid against it but a stray marked at it still has
+  /// something to show, and a card that will not open is a card that hides
+  /// money.
+  bool get opens => parts.isNotEmpty || strays.isNotEmpty;
 }
 
 /// What the farm owes one man and what it has paid him, a month at a time.
@@ -2611,39 +2635,64 @@ List<WageMonth> wageMonthsFor(
     tookBack[on] = (tookBack[on] ?? 0) + t.amount;
   }
 
-  var last = DateTime(upTo.year, upTo.month, 1);
+  final today = DateTime(upTo.year, upTo.month, upTo.day);
+
+  // The last day this page reaches. A man who has gone stops on the day
+  // he went: settling him up to today when he left three weeks ago would
+  // show the farm owing him for weeks he was not here.
   final leftOn = who.leftOn;
-  if (leftOn != null) {
-    final gone = DateTime(leftOn.year, leftOn.month, 1);
-    if (gone.isBefore(last)) last = gone;
-  }
+  final last = leftOn == null
+      ? today
+      : (DateTime(leftOn.year, leftOn.month, leftOn.day).isBefore(today)
+            ? DateTime(leftOn.year, leftOn.month, leftOn.day)
+            : today);
+
+  /// Whether the page stops because today is as far as it goes, rather
+  /// than because he has left.
+  final stoppedToday = leftOn == null || !last.isBefore(today);
 
   final out = <WageMonth>[];
-  var cursor = DateTime(who.joinedOn.year, who.joinedOn.month, 1);
+  final seen = <String>{};
+
+  // His own months, not the calendar's.
+  //
+  // The farm pays in runs that start on the day he started — a man taken
+  // on the 20th works 20 October to 19 November and is paid November's
+  // wage for it, which is what the farm calls that run and what it hands
+  // over for it. Split across the calendar instead, his first wage came
+  // out as twelve days of October and a whole November: two lines that
+  // match nothing anybody said, and that no payment lands against
+  // cleanly. The farm put it plainly — "19 Nov tk us ki salary Nov me
+  // count hogi".
+  //
+  // A man taken on the first works the calendar month, and nothing about
+  // him changes.
+  var from = DateTime(who.joinedOn.year, who.joinedOn.month, who.joinedOn.day);
   // A man is not paid five years in one go, and a loop over his wages
   // should not be the thing that hangs the phone if a date goes wrong.
-  for (var guard = 0; guard < 600 && !cursor.isAfter(last); guard++) {
-    final from = cursor;
-    final monthEnd = DateTime(cursor.year, cursor.month + 1, 0);
-    // The month that has not finished is counted to today.
+  for (var guard = 0; guard < 600 && !from.isAfter(last); guard++) {
+    final next = Employee.nextCycle(from);
+    final to = next.subtract(const Duration(days: 1));
+
+    // Named by the month it ends in, because that is the wage the farm
+    // means when it says "November".
+    final k = '${to.year}-${to.month.toString().padLeft(2, '0')}';
+    seen.add(k);
+
+    // The run that has not finished is counted to today.
     //
-    // Charged to the last of the month it would say, on the tenth of
-    // December, that the farm is twenty-eight thousand short on a month
-    // three weeks of which has not happened. The farm reads this page to
-    // find what it owes; a figure it cannot owe yet is worse than no
-    // figure at all.
-    final running =
-        !monthEnd.isBefore(DateTime(upTo.year, upTo.month, upTo.day)) &&
-        !from.isAfter(upTo);
-    // Only what he has earned is capped. The month itself still runs to
-    // its last day — it is the window the salary form asks on, and a
-    // payment dated later this month belongs to this month whatever today
-    // happens to be.
-    final to = monthEnd;
-    final earnedTo = running
-        ? DateTime(upTo.year, upTo.month, upTo.day)
-        : monthEnd;
-    final k = '${from.year}-${from.month.toString().padLeft(2, '0')}';
+    // Charged to its last day it would say, on the tenth of December,
+    // that the farm is short on a run three weeks of which has not
+    // happened. The page exists to say what is owed, and a figure that
+    // cannot be owed yet is worse than no figure at all.
+    // Cut short by today, not by his leaving.
+    //
+    // A man who has gone has a last run that is short for a reason of its
+    // own, and the page says that about it instead. Calling it "not
+    // finished yet" would be the app telling the farm to wait for days
+    // nobody is going to work.
+    final running = stoppedToday && !to.isBefore(last) && !from.isAfter(last);
+    final earnedEnd = running ? last : to;
 
     final mine = wages.where(
       (t) => t.wageFor == null
@@ -2664,7 +2713,15 @@ List<WageMonth> wageMonthsFor(
         ),
     ];
 
-    final due = who.payForWindow(from: from, to: earnedTo);
+    // What this run earned him, read off the same reckoning the
+    // settlement uses — his total to the end of it, less his total to
+    // the day before it began. Taken as a difference on purpose: the
+    // months on this page then add up to exactly what the "if he leaves"
+    // card says, and the two can never drift apart.
+    final due =
+        who.earnedTo(earnedEnd) -
+        who.earnedTo(from.subtract(const Duration(days: 1)));
+
     if (due > 0 || parts.isNotEmpty) {
       out.add(
         WageMonth(
@@ -2679,9 +2736,43 @@ List<WageMonth> wageMonthsFor(
         ),
       );
     }
-    cursor = DateTime(cursor.year, cursor.month + 1, 1);
+    from = next;
   }
 
+  // Money tagged to a month none of his runs is named after.
+  //
+  // His runs are named by the month they end in, so a man taken on the
+  // 20th of October has no October at all — and a wage somebody tagged
+  // 'October' before this would have dropped off the page entirely.
+  // Money that quietly stops being shown is the one failure these books
+  // cannot survive, so it is shown on the run its own date falls in,
+  // saying which month it was tagged to.
+  final orphans = wages.where(
+    (t) => t.wageFor != null && !seen.contains(t.wageFor),
+  );
+  for (final t in orphans) {
+    final on = DateTime(t.date.year, t.date.month, t.date.day);
+    WageMonth? home;
+    for (final m in out) {
+      if (!on.isBefore(m.from) && !on.isAfter(m.to)) {
+        home = m;
+        break;
+      }
+    }
+    if (home == null && out.isNotEmpty) home = out.last;
+    if (home == null) continue;
+    home.strays.add(
+      WagePart(
+        date: t.date,
+        amount: t.amount,
+        note: t.note,
+        handOverLine: t.handOverLine,
+        enteredBy: t.createdByName,
+        carriesItsMonth: true,
+        taggedTo: t.wageFor,
+      ),
+    );
+  }
   // Latest first: the month somebody opens this page about is almost
   // always the one that has just gone.
   return out.reversed.toList();

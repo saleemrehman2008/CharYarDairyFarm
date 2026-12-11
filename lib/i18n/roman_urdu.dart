@@ -2040,4 +2040,9 @@ const Map<String, String> romanUrdu = {
   // A month that has not finished yet
   '%s so far · the month is not finished, a whole one is %s':
       '%s ab tak · mahina abhi poora nahi hua, poore ka %s banta hai',
+
+  // Wages marked for a month none of his runs is named after
+  'Marked for a month he has none of':
+      'Aise mahine per lagi hai jo us ka hai hi nahi',
+  'marked for %s — not counted here': '%s per lagi hai — yahan gini nahi gai',
 };

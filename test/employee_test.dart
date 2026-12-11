@@ -1016,15 +1016,19 @@ void main() {
 
     final oct = DateTime(2026, 10, 1);
     final octEnd = DateTime(2026, 10, 31);
-    final nov = DateTime(2026, 11, 1);
-    final novEnd = DateTime(2026, 11, 30);
+
+    // His November, which is not the calendar's: a man taken on the 20th
+    // is paid 20 October to 19 November and that run is one whole wage.
+    // The form asks on this run because the slip reads him on it.
+    final nov = DateTime(2026, 10, 20);
+    final novEnd = DateTime(2026, 11, 19);
 
     test('the wage, less what he drew against it', () {
       expect(wageToHand(who: jatt, from: nov, to: novEnd, drawn: 16000), 8000);
     });
 
     test('across a run of days it is the same arithmetic', () {
-      // His own case: October's last twelve days and all of November.
+      // His own run, end to end: 24,000 earned, 16,000 already drawn.
       expect(
         wageToHand(
           who: jatt,
@@ -1032,8 +1036,28 @@ void main() {
           to: novEnd,
           drawn: 16000,
         ),
-        17600,
+        8000,
       );
+    });
+
+    test('asked on a window that is not a run of his, it pays the days', () {
+      // The calendar's November for a man paid 20th to 19th: eleven days
+      // of one run and nineteen of the one before it. Thirty days at 800
+      // rather than a whole wage, which is right and is why the form no
+      // longer asks this way.
+      expect(
+        wageToHand(
+          who: jatt,
+          from: DateTime(2026, 11),
+          to: DateTime(2026, 11, 30),
+        ),
+        23200,
+      );
+    });
+
+    test('and his run comes to the whole wage, to the rupee', () {
+      expect(wageToHand(who: jatt, from: nov, to: novEnd), 24000);
+      expect(jatt.earnedOver(from: nov, to: novEnd), 24000);
     });
 
     test('nothing drawn means the whole wage', () {
