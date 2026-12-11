@@ -413,13 +413,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     icon: Icons.person_outline,
                     label: _party ?? l.t('Anyone'),
                     chosen: _party != null,
-                    onClear: () => setState(() => _party = null),
+                    onClear: () => setState(_clearParty),
                     onTap: () => _pick(
                       title: l.t('Whose entries?'),
                       options: parties,
                       allLabel: l.t('Everybody'),
                       current: _party,
-                      onPicked: (v) => setState(() => _party = v),
+                      onPicked: (v) => setState(() {
+                        _clearParty();
+                        _party = v;
+                      }),
                     ),
                   ),
                 ),
@@ -462,6 +465,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
             ),
             const SizedBox(height: 12),
 
+            // One customer's whole account, the moment a name is picked.
+            if (_party != null) ...[
+              _PartyCard(
+                party: _party!,
+                ledger: everything,
+                securityHeld: store.securityHeldFrom(_party!),
+              ),
+              const SizedBox(height: 12),
+            ],
+
             // The ten-day runs the farm settles in, and whose milk a
             // figure is counting.
             //
@@ -470,7 +483,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             // page is already the only reading there is, and a row of
             // chips offering to narrow it to the farm's own would be two
             // taps to arrive back where the reader started.
-            if (session.features.partnerFarm) ...[
+            if (session.features.partnerFarm && _party != null) ...[
               // Which ten days. Offered from the runs the rows actually
               // have, newest first — a run nothing happened in is not a
               // run worth a chip, and a fixed list of them would offer
@@ -551,16 +564,6 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 chosen: _whose,
                 otherName: session.settings.partnerFarmName,
                 onPick: (w) => setState(() => _whose = w),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // One customer's whole account, the moment a name is picked.
-            if (_party != null) ...[
-              _PartyCard(
-                party: _party!,
-                ledger: everything,
-                securityHeld: store.securityHeldFrom(_party!),
               ),
               const SizedBox(height: 12),
             ],
@@ -714,6 +717,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
   /// Taken from the rows rather than from a calendar: a run nothing
   /// happened in is not worth a chip, and a fixed list would offer months
   /// the books have never reached.
+  /// Letting go of a name lets go of what was narrowed under it.
+  void _clearParty() {
+    _party = null;
+    _run = null;
+    _whose = _Whose.both;
+  }
+
   List<String> _runsIn(List<Txn> rows) {
     final ids = <String>{};
     for (final t in _narrowButRun(rows)) {
@@ -739,9 +749,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
   /// Narrowed by everything except whose milk — which is what the three
   /// figures are worked out from, so that all three are on the same rows
   /// and the two small ones really do add up to the big one.
-  List<Txn> _narrowButWhose(List<Txn> rows) => _narrowButRun(
-    rows,
-  ).where((t) => _run == null || runIdOf(t.date) == _run).toList();
+  List<Txn> _narrowButWhose(List<Txn> rows) => _narrowButRun(rows)
+      .where((t) => _party == null || _run == null || runIdOf(t.date) == _run)
+      .toList();
 
   List<Txn> _narrow(List<Txn> rows) => rows
       .where(
@@ -751,12 +761,12 @@ class _AccountsScreenState extends State<AccountsScreen> {
             partyKey(t.handledBy) == partyKey(_party!),
       )
       .where((t) => _category == null || t.category == _category)
-      .where((t) => _run == null || runIdOf(t.date) == _run)
+      .where((t) => _party == null || _run == null || runIdOf(t.date) == _run)
       // A row with nothing on the chosen side is not a small row on it;
       // it is not on it at all, and leaving it in the list under a total
       // it adds nothing to is how a list stops matching its own figure.
       .where(
-        (t) => switch (_whose) {
+        (t) => switch (_party == null ? _Whose.both : _whose) {
           _Whose.both => true,
           _Whose.ours => t.ourAmount > 0,
           _Whose.his => t.otherAmount > 0,
@@ -1227,7 +1237,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       // A handful of money is not shared: it is rupees that arrived, and
       // whose milk they were owed for is a fact about the entries behind
       // it, not about the handful. So only a trade is cut in two here.
-      final shown = switch (_whose) {
+      final shown = switch (_party == null ? _Whose.both : _whose) {
         _Whose.both => amount,
         _Whose.ours => take == null ? t.ourAmount : amount,
         _Whose.his => take == null ? t.otherAmount : 0,
