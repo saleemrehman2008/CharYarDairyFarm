@@ -2066,4 +2066,20 @@ const Map<String, String> romanUrdu = {
   'To pay him': 'Us ko dena hai',
   'Nothing on this side of the account in these days.':
       'In dinon me khaate ki is taraf kuch nahi.',
+  '%s\'s milk, and the money for it': '%s ka doodh, or us ka paisa',
+  'Mil chuka — collected': 'Mil chuka',
+  'the buyer has paid the farm for it': 'buyer ne farm ko de diya',
+  'Milna hai — still out': 'Milna hai',
+  'his milk still sitting with a buyer': 'us ka doodh abhi buyer k pass',
+  'De chuke — handed to him': 'De chuke',
+  'rupees that have actually left the farm': 'paisa jo farm se nikal chuka',
+  'Dena hai — payable now': 'Dena hai',
+  'out of money the farm is holding, after what he owes':
+      'jo paisa farm k pass hy us me se, us ka qarza kaat kar',
+  'Once every buyer has paid, the farm will owe him':
+      'Jab har buyer paisa de dega, farm us ka itna dena hoga',
+  'Once every buyer has paid, he will owe the farm':
+      'Jab har buyer paisa de dega, wo farm ka itna dena hoga',
+  'Both figures already have the %s he owes the farm taken off — the feed, the rent, his share of the advance.':
+      'Dono figures me se %s pehle hi kaat liya gaya hy jo wo farm ka dena hy — feed, kiraya, advance ka hissa.',
 };

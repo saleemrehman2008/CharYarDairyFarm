@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../i18n/words.dart';
 import '../../models/models.dart';
+import '../../services/accounting.dart';
 import '../../services/log_service.dart';
 import '../../services/partner_farm_repo.dart';
 import 'partner_farm_backfill_screen.dart';
@@ -94,7 +95,15 @@ class _PartnerFarmScreenState extends State<PartnerFarmScreen> {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final account = FarmAccount(name, snap.data!);
+          // Which runs the buyers have settled, read off the farm's own
+          // books — see [settledRunsIn]. Without it his milk all reads as
+          // money the farm is holding, when half of it is still with a
+          // buyer who has not paid.
+          final account = FarmAccount(
+            name,
+            snap.data!,
+            settledRuns: settledRunsIn(context.watch<FarmStore>().ledger),
+          );
 
           // What each chip leaves. The side first, because the run chips
           // are built from what the side left: a run the chosen side has
@@ -116,6 +125,12 @@ class _PartnerFarmScreenState extends State<PartnerFarmScreen> {
               // account is made of is this.
               _InOut(account: account),
               const SizedBox(height: T.gap),
+
+              // His milk from both ends, in the farm's own words.
+              if (account.milkSold > 0) ...[
+                _BothEnds(account: account),
+                const SizedBox(height: T.gap),
+              ],
 
               // Settling up, which is the only thing on this page that
               // moves the farm's cash. Every other line is a fact about
@@ -963,4 +978,145 @@ class _RunHead extends StatelessWidget {
       ),
     );
   }
+}
+
+/// His milk from both ends: what has come in off the buyers and what the
+/// farm has passed on to him.
+///
+/// Read the way the accounts page is read, because the farm asked for it
+/// in those words — kitna mil chuka hai, kitna milna hai, kitna de chuka
+/// hai, kitna dena hai — and because four partners who have learned one
+/// page have not learned two.
+///
+/// The top row is the buyers' side: his milk the farm has been paid for,
+/// and his milk still sitting with a buyer. The bottom row is his: what
+/// the farm has handed him, and what it still owes him. The two are not
+/// the same question, and running them together is how a farm comes to
+/// pay out of a pocket the buyer has not filled yet.
+class _BothEnds extends StatelessWidget {
+  const _BothEnds({required this.account});
+
+  final FarmAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = L.of(context);
+    final name = account.name;
+    final whenAll = account.owedWhenAllIn;
+
+    return RegCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Kicker(l.t2('%s\'s milk, and the money for it', name)),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _End(
+                  label: l.t('Mil chuka — collected'),
+                  what: l.t('the buyer has paid the farm for it'),
+                  value: rs(account.milkIn),
+                  tone: T.moneyIn,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _End(
+                  label: l.t('Milna hai — still out'),
+                  what: l.t('his milk still sitting with a buyer'),
+                  value: rs(account.milkOut),
+                  tone: T.moneyDue,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _End(
+                  label: l.t('De chuke — handed to him'),
+                  what: l.t('rupees that have actually left the farm'),
+                  value: rs(account.handedHim),
+                  tone: T.moneyGet,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _End(
+                  label: l.t('Dena hai — payable now'),
+                  what: l.t(
+                    'out of money the farm is holding, after what he owes',
+                  ),
+                  value: rs(account.payableNow),
+                  tone: T.accent700,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  whenAll >= 0
+                      ? l.t('Once every buyer has paid, the farm will owe him')
+                      : l.t('Once every buyer has paid, he will owe the farm'),
+                  style: T.body,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                rs(whenAll.abs()),
+                style: T.num22.copyWith(
+                  color: whenAll >= 0 ? T.moneyDue : T.moneyGet,
+                ),
+              ),
+            ],
+          ),
+          if (account.hisCosts > 0) ...[
+            const SizedBox(height: 5),
+            Text(
+              l.t2(
+                'Both figures already have the %s he owes the farm taken '
+                'off — the feed, the rent, his share of the advance.',
+                rs(account.hisCosts),
+              ),
+              style: T.meta,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One of the four figures above.
+class _End extends StatelessWidget {
+  const _End({
+    required this.label,
+    required this.what,
+    required this.value,
+    required this.tone,
+  });
+
+  final String label;
+  final String what;
+  final String value;
+  final Color tone;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Kicker(label),
+      const SizedBox(height: 4),
+      Text(value, style: T.num26.copyWith(color: tone)),
+      const SizedBox(height: 2),
+      Text(what, style: T.meta.copyWith(color: T.n600)),
+    ],
+  );
 }

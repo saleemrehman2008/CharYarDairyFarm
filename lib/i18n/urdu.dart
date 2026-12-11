@@ -2209,4 +2209,20 @@ const Map<String, String> urduScript = {
   'To pay him': 'اس کو دینا ہے',
   'Nothing on this side of the account in these days.':
       'ان دنوں میں کھاتے کی اس طرف کچھ نہیں۔',
+  '%s\'s milk, and the money for it': '%s کا دودھ، اور اس کا پیسہ',
+  'Mil chuka — collected': 'مل چکا',
+  'the buyer has paid the farm for it': 'خریدار نے فارم کو دے دیا',
+  'Milna hai — still out': 'ملنا ہے',
+  'his milk still sitting with a buyer': 'اس کا دودھ ابھی خریدار کے پاس',
+  'De chuke — handed to him': 'دے چکے',
+  'rupees that have actually left the farm': 'پیسہ جو فارم سے نکل چکا',
+  'Dena hai — payable now': 'دینا ہے',
+  'out of money the farm is holding, after what he owes':
+      'جو پیسہ فارم کے پاس ہے اس میں سے، اس کا قرضہ کاٹ کر',
+  'Once every buyer has paid, the farm will owe him':
+      'جب ہر خریدار پیسہ دے دے گا، فارم کا اس کو اتنا دینا ہوگا',
+  'Once every buyer has paid, he will owe the farm':
+      'جب ہر خریدار پیسہ دے دے گا، وہ فارم کا اتنا دینا ہوگا',
+  'Both figures already have the %s he owes the farm taken off — the feed, the rent, his share of the advance.':
+      'دونوں اعداد میں سے %s پہلے ہی کاٹ لیا گیا ہے جو وہ فارم کا دینا ہے — فیڈ، کرایہ، ایڈوانس کا حصہ۔',
 };

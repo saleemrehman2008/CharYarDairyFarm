@@ -2804,3 +2804,28 @@ List<WageMonth> wageMonthsFor(
     inHand: hand > 0 ? hand : 0,
   );
 }
+
+/// The ten-day runs whose buyer has paid the farm, as
+/// `partyKey(buyer)|runId`.
+///
+/// Both farms' milk leaves on one round and comes back as one sale, and
+/// the buyer settles a run in one go — the 1st to the 10th, then the 11th
+/// to the 20th. So a run is either paid for or it is not, and the other
+/// farm's share of it is money the farm is holding or money still with the
+/// buyer accordingly.
+///
+/// Worked out from the farm's own books rather than kept as a flag on each
+/// line of his account, because the answer already lives in the books and
+/// a flag would be a second copy of it to fall out of step with.
+Set<String> settledRunsIn(List<Txn> ledger) {
+  final owing = <String>{};
+  final seen = <String>{};
+  for (final t in ledger) {
+    if (t.isDeleted) continue;
+    if (t.type != TxnType.sale || t.category != milkCategory) continue;
+    final k = '${partyKey(t.party)}|${runIdOf(t.date)}';
+    seen.add(k);
+    if (t.outstanding > 0) owing.add(k);
+  }
+  return seen.difference(owing);
+}

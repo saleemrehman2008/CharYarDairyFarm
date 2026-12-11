@@ -221,12 +221,86 @@ class FarmEntry {
 /// is the one thing these books must never do, and the farm's own audit page
 /// exists because it happened on the cash.
 class FarmAccount {
-  const FarmAccount(this.name, this.entries);
+  const FarmAccount(this.name, this.entries, {this.settledRuns = const {}});
 
   final String name;
   final List<FarmEntry> entries;
 
   Iterable<FarmEntry> get live => entries.where((e) => !e.isDeleted);
+
+  /// The runs whose buyer has settled with the farm, as
+  /// `partyKey(buyer)|runId`.
+  ///
+  /// His milk goes out on the farm's round and the buyer pays the farm for
+  /// all of it, both farms' together. Until that payment lands, the money
+  /// for his milk is not in the farm's hand — it is with the buyer. An
+  /// account that showed every litre as money the farm owes him, with
+  /// nothing saying how much of it the farm is actually holding, asked the
+  /// farm to pay out of a pocket the buyer has not filled yet.
+  ///
+  /// Kept as a set the page works out from the books rather than as a flag
+  /// on each line, because that is where the answer already lives and a
+  /// flag would be a second copy of it to fall out of step.
+  final Set<String> settledRuns;
+
+  /// Whether the buyer has paid the farm for the run this line sits in.
+  ///
+  /// Only his milk is in question. Feed, rent and the advance are the two
+  /// farms' own business and no buyer comes into them.
+  bool collected(FarmEntry e) =>
+      e.reason != FarmReason.milkMoney ||
+      settledRuns.contains('${partyKey(e.buyerName)}|${runIdOf(e.date)}');
+
+  /// All of his milk the farm has sold, collected or not.
+  num get milkSold => live
+      .where((e) => e.reason == FarmReason.milkMoney)
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  /// His milk the buyer has already paid the farm for — money the farm is
+  /// holding that is his.
+  num get milkIn => live
+      .where((e) => e.reason == FarmReason.milkMoney && collected(e))
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  /// His milk still with the buyer.
+  num get milkOut => milkSold - milkIn;
+
+  /// What the farm has actually handed him, less anything he handed back.
+  num get handedHim =>
+      live
+          .where((e) => e.reason == FarmReason.handedOver)
+          .fold<num>(0, (a, e) => a + e.amount) -
+      live
+          .where((e) => e.reason == FarmReason.tookFromHim)
+          .fold<num>(0, (a, e) => a + e.amount);
+
+  /// What he owes the farm that is not a handover — feed, rent, the
+  /// advance, a buyer's security that went his way.
+  num get hisCosts => live
+      .where(
+        (e) =>
+            e.side == FarmSide.heOwesUs &&
+            e.reason != FarmReason.handedOver &&
+            e.reason != FarmReason.tookFromHim,
+      )
+      .fold<num>(0, (a, e) => a + e.amount);
+
+  /// What the farm owes him out of money it is actually holding.
+  ///
+  /// This is the figure somebody can be paid today. Never below nothing:
+  /// when his costs come to more than the farm has collected for him, the
+  /// farm owes him nothing right now and he owes it the difference, which
+  /// is what [owedWhenAllIn] goes on to say.
+  num get payableNow {
+    final n = milkIn - handedHim - hisCosts;
+    return n > 0 ? n : 0;
+  }
+
+  /// What he will be owed once every buyer has paid — the same sum with
+  /// his milk counted whole instead of only the collected part.
+  ///
+  /// Positive: the farm owes him. Negative: he owes the farm.
+  num get owedWhenAllIn => milkSold - handedHim - hisCosts;
 
   num get weOwe => live
       .where((e) => e.side == FarmSide.weOweHim)

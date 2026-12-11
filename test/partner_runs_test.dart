@@ -8,7 +8,6 @@
 
 import 'package:char_yar_dairy_farm/models/models.dart';
 import 'package:char_yar_dairy_farm/screens/master/partner_farm_screen.dart';
-import 'package:char_yar_dairy_farm/util/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 FarmEntry e(

@@ -4,6 +4,7 @@
 // ends on. Two pages break on these — the other farm's account and the
 // ledger — so the break is worked out in one place and pinned here.
 
+import 'package:char_yar_dairy_farm/models/models.dart';
 import 'package:char_yar_dairy_farm/util/money.dart';
 import 'package:flutter_test/flutter_test.dart';
 
