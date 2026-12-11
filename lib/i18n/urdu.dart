@@ -2206,4 +2206,7 @@ const Map<String, String> urduScript = {
   'Char Yar': 'چار یار',
   'Both': 'دونوں',
   'ours %s · %s %s': 'ہمارا %s · %s %s',
+  'To pay him': 'اس کو دینا ہے',
+  'Nothing on this side of the account in these days.':
+      'ان دنوں میں کھاتے کی اس طرف کچھ نہیں۔',
 };

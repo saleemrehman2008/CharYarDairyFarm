@@ -498,7 +498,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                       children: [
                         Padding(
                           padding: const EdgeInsetsDirectional.only(end: 7),
-                          child: _FilterChip(
+                          child: PillChip(
                             label: l.t('All of it'),
                             tone: T.n600,
                             selected: _run == null,
@@ -508,7 +508,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         for (final id in runs)
                           Padding(
                             padding: const EdgeInsetsDirectional.only(end: 7),
-                            child: _FilterChip(
+                            child: PillChip(
                               label: runLabel(id, short: true),
                               tone: T.n700,
                               selected: _run == id,
@@ -531,7 +531,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     for (final w in _Whose.values)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 7),
-                        child: _FilterChip(
+                        child: PillChip(
                           label: w == _Whose.his
                               ? l.t2(
                                   '%s only',
@@ -1546,7 +1546,7 @@ class _FilterBar extends StatelessWidget {
           for (final f in AccountsFilter.values)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 7),
-              child: _FilterChip(
+              child: PillChip(
                 label: l.t(f.label),
                 tone: f.tone,
                 selected: f == filter,
@@ -1557,57 +1557,6 @@ class _FilterBar extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.tone,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final Color tone;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    type: MaterialType.transparency,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(T.pill),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 36,
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 15),
-        decoration: BoxDecoration(
-          color: selected ? tone : T.surface,
-          borderRadius: BorderRadius.circular(T.pill),
-          border: Border.all(color: selected ? tone : T.n300, width: 1.3),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: tone.withValues(alpha: 0.32),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: T.bodyMid.copyWith(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? T.inkOn(tone) : T.n700,
-          ),
-        ),
-      ),
-    ),
-  );
 }
 
 /// One figure in, and everything else follows.

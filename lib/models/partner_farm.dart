@@ -85,6 +85,20 @@ enum FarmReason {
 /// it on the page, struck through, next to the name of whoever took it off —
 /// which is the whole reason these four are keeping books instead of talking.
 class FarmEntry {
+  /// Whether this line is rupees that actually changed hands, rather than
+  /// a claim still standing on the account.
+  ///
+  /// Only the two handovers are. His milk, the feed, the rent, the advance
+  /// — each of those is something one farm owes the other and has owed it
+  /// since the day it happened; the money for them moves later, once, when
+  /// somebody settles up, and that settling is its own line.
+  ///
+  /// Every line on the page used to be drawn in the colour the app uses
+  /// for money that has moved, so a hundred and twenty-five lines of
+  /// standing debt read as a hundred and twenty-five payments made.
+  bool get moved =>
+      reason == FarmReason.handedOver || reason == FarmReason.tookFromHim;
+
   const FarmEntry({
     required this.id,
     required this.date,

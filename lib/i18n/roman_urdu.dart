@@ -2063,4 +2063,7 @@ const Map<String, String> romanUrdu = {
   'Char Yar': 'Char Yar',
   'Both': 'Dono',
   'ours %s · %s %s': 'humara %s · %s %s',
+  'To pay him': 'Us ko dena hai',
+  'Nothing on this side of the account in these days.':
+      'In dinon me khaate ki is taraf kuch nahi.',
 };

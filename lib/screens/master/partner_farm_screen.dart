@@ -25,8 +25,25 @@ import '../../widgets/ui.dart';
 /// 13200 char yaar, 29700 samad" — which no total anywhere could read. A
 /// figure written where it cannot be added up is one the farm is trusting
 /// somebody to remember.
-class PartnerFarmScreen extends StatelessWidget {
+class PartnerFarmScreen extends StatefulWidget {
   const PartnerFarmScreen({super.key});
+
+  @override
+  State<PartnerFarmScreen> createState() => _PartnerFarmScreenState();
+}
+
+class _PartnerFarmScreenState extends State<PartnerFarmScreen> {
+  /// Which side of the account is being read: what the farm owes him,
+  /// what he owes the farm, or the whole of it.
+  ///
+  /// Null is both, which is how the page opens. Named and worked the same
+  /// way as the tabs on the accounts page, because the farm asked for the
+  /// two to look alike and gave the reason itself: a team that has learned
+  /// one layout has not learned two.
+  FarmSide? _side;
+
+  /// Narrowed to one ten-day run, or null for all of them.
+  String? _run;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +95,16 @@ class PartnerFarmScreen extends StatelessWidget {
           }
 
           final account = FarmAccount(name, snap.data!);
+
+          // What each chip leaves. The side first, because the run chips
+          // are built from what the side left: a run the chosen side has
+          // nothing in is not a run worth offering.
+          final sided = _side == null
+              ? account.entries
+              : account.entries.where((e) => e.side == _side).toList();
+          final shown = _run == null
+              ? sided
+              : sided.where((e) => runIdOf(e.date) == _run).toList();
           return ListView(
             padding: const EdgeInsets.all(T.gap),
             children: [
@@ -102,8 +129,90 @@ class PartnerFarmScreen extends StatelessWidget {
                 _Breakdown(account: account),
                 const SizedBox(height: T.gap),
               ],
+              // The same chips, in the same order, as the accounts page
+              // narrowed to one name. Which side of the account, then
+              // which ten days — and the list and every figure under
+              // them follow both.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 7),
+                      child: PillChip(
+                        label: l.t('All'),
+                        tone: T.accent600,
+                        selected: _side == null,
+                        onTap: () => setState(() => _side = null),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 7),
+                      child: PillChip(
+                        label: l.t('To pay him'),
+                        tone: T.moneyDue,
+                        selected: _side == FarmSide.weOweHim,
+                        onTap: () => setState(() => _side = FarmSide.weOweHim),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 7),
+                      child: PillChip(
+                        label: l.t('To take back'),
+                        tone: T.moneyGet,
+                        selected: _side == FarmSide.heOwesUs,
+                        onTap: () => setState(() => _side = FarmSide.heOwesUs),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Which ten days. Offered from the runs the account
+              // actually has, newest first.
+              Builder(
+                builder: (context) {
+                  final ids = {for (final e in sided) runIdOf(e.date)}.toList()
+                    ..sort((a, b) => b.compareTo(a));
+                  if (ids.length < 2) return const SizedBox.shrink();
+                  final show = ids.length > 14 ? ids.sublist(0, 14) : ids;
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 7),
+                          child: PillChip(
+                            label: l.t('All of it'),
+                            tone: T.n600,
+                            selected: _run == null,
+                            onTap: () => setState(() => _run = null),
+                          ),
+                        ),
+                        for (final id in show)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 7),
+                            child: PillChip(
+                              label: runLabel(id, short: true),
+                              tone: T.n700,
+                              selected: _run == id,
+                              onTap: () => setState(() => _run = id),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: T.gap),
+
               SectionTitle(l.t('Every line')),
-              if (account.entries.isEmpty)
+              if (account.entries.isNotEmpty && shown.isEmpty)
+                EmptyNote(
+                  l.t('Nothing on this side of the account in these days.'),
+                )
+              else if (account.entries.isEmpty)
                 EmptyNote(
                   l.t2(
                     'Nothing on the account yet. His milk, the feed bought for '
@@ -124,7 +233,7 @@ class PartnerFarmScreen extends StatelessWidget {
                 // each break prints a figure the farm actually has to pay
                 // or collect. A month was the wrong break: it holds three
                 // settlements and prints a figure that is none of them.
-                for (final run in runsOf(account.entries)) ...[
+                for (final run in runsOf(shown)) ...[
                   _RunHead(run: run, name: name),
                   for (final e in run.entries) _Line(entry: e, name: name),
                   const SizedBox(height: 10),
@@ -520,7 +629,7 @@ class _Line extends StatelessWidget {
           const SizedBox(width: 8),
           Opacity(
             opacity: gone ? 0.45 : 1,
-            child: Money(entry.amount, incoming: !ours, settled: true),
+            child: Money(entry.amount, incoming: !ours, settled: entry.moved),
           ),
         ],
       ),

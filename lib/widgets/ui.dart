@@ -1867,3 +1867,62 @@ OutlineInputBorder _tinted(Color c, {bool faint = false}) => OutlineInputBorder(
     width: faint ? T.hairline : T.hairline * 2,
   ),
 );
+
+/// A chip you press to narrow what is on a page.
+///
+/// Lives here rather than on the accounts page it started on, because the
+/// other farm's account is read by the same people in the same sitting.
+/// The farm asked for the two pages to look alike and gave the reason
+/// itself: a team that has learned one layout has not learned two, and a
+/// second layout is a second thing to be told wrong about.
+class PillChip extends StatelessWidget {
+  const PillChip({
+    super.key,
+    required this.label,
+    required this.tone,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color tone;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(T.pill),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        height: 36,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 15),
+        decoration: BoxDecoration(
+          color: selected ? tone : T.surface,
+          borderRadius: BorderRadius.circular(T.pill),
+          border: Border.all(color: selected ? tone : T.n300, width: 1.3),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: tone.withValues(alpha: 0.32),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: T.bodyMid.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: selected ? T.inkOn(tone) : T.n700,
+          ),
+        ),
+      ),
+    ),
+  );
+}
