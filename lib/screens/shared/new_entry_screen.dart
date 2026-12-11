@@ -90,24 +90,20 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   final _party = TextEditingController();
   final _qty = TextEditingController();
 
-  /// Whose milk this load is, asked before anything is typed.
-  ///
-  /// The farm said the entry has to be easy whichever way the milk went
-  /// out that morning — both farms' together, or one farm's on its own —
-  /// and before this it was only easy one of those ways. A load that was
-  /// all Samad's meant typing the same number into two boxes, which is
-  /// the farm doing arithmetic to tell the app something it could simply
-  /// have been asked.
-  ///
-  /// So it is asked. Ours, both, or his, and the boxes below follow.
-  _Whose _whose = _Whose.ours;
-
   /// How many of [_qty]'s litres are the other farm's.
   ///
   /// Asked beside the farm's own, in its own colour, on a milk sale while
   /// the other farm is running. Typed in litres and not in rupees, because
   /// litres is what the man at the gate counts — the rupees follow from the
   /// rate and nobody has to work them out.
+  /// The farm's own litres, in a box of its own beside his.
+  ///
+  /// The farm reads its sheet across: a Char Yar column and a Samad column
+  /// side by side, and it types what each column says. Asked for the total
+  /// and then "how many of those are his", somebody has to do the
+  /// subtraction in his head before he can type anything — and the one
+  /// mistake nobody catches is a subtraction nobody wrote down.
+  final _ourQty = TextEditingController();
   final _otherQty = TextEditingController();
   final _rate = TextEditingController();
   final _total = TextEditingController();
@@ -117,6 +113,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// worked out. The split is different every time — eight man of booh
   /// against eighteen on one bill, half and half on the rent — so no ratio
   /// the app could hold would be right twice. Empty means none of it is his.
+  /// The farm's own rupees on a bill the two of them share.
+  ///
+  /// The rupee twin of [_ourQty], for everything that is not litres —
+  /// feed, rent, a bill split some other way. Same reason: two columns
+  /// typed as two columns.
+  final _ourAmt = TextEditingController();
   final _otherFarm = TextEditingController();
 
   /// What his share is usually for, which the direction decides: feed on a
@@ -161,10 +163,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     _crewWatch?.cancel();
     _party.dispose();
     _qty.dispose();
+    _ourQty.dispose();
     _otherQty.dispose();
     _rate.dispose();
     _total.dispose();
     _note.dispose();
+    _ourAmt.dispose();
     _otherFarm.dispose();
     _handledBy.dispose();
     _wage.dispose();
@@ -173,6 +177,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     super.dispose();
   }
 
+  /// What the entry comes to, and the only place it is read from.
+  ///
+  /// The two farm boxes write into the total rather than standing beside
+  /// it as a second answer. One figure, one box, however it got there —
+  /// two sums that agree today are the ones this app has been bitten by
+  /// every time, right up until they did not.
   num get _amount => num.tryParse(_total.text.trim()) ?? 0;
 
   /// The month a wage belongs to, kept apart from the day it goes out.
@@ -419,24 +429,58 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// that answer asks for no second figure: the one in the box above is
   /// already the answer to both questions.
   num get _otherFarmLitres {
-    final all = num.tryParse(_qty.text.trim()) ?? 0;
     if (!_otherFarmInLitres) return 0;
-    if (_whose == _Whose.ours) return 0;
-    if (_whose == _Whose.his) return all;
     final typed = num.tryParse(_otherQty.text.trim()) ?? 0;
-    if (typed <= 0) return 0;
-    return typed > all ? all : typed;
+    return typed > 0 ? typed : 0;
   }
 
   /// Everything that went out, both farms' together.
-  num get _allLitres => num.tryParse(_qty.text.trim()) ?? 0;
+  ///
+  /// Added up from the two boxes where the two farms are asked for
+  /// separately, and read off the one box where they are not. Added and
+  /// never typed: a total somebody can type over is a total that can
+  /// disagree with the halves printed right above it.
+  num get _allLitres => _otherFarmInLitres
+      ? _ourLitres + _otherFarmLitres
+      : (num.tryParse(_qty.text.trim()) ?? 0);
 
-  /// What is left for the farm once his litres are out of the day's.
+  /// The farm's own litres, as typed.
   num get _ourLitres {
-    final all = num.tryParse(_qty.text.trim()) ?? 0;
-    final ours = all - _otherFarmLitres;
-    return ours > 0 ? ours : 0;
+    if (!_otherFarmInLitres) return num.tryParse(_qty.text.trim()) ?? 0;
+    final typed = num.tryParse(_ourQty.text.trim()) ?? 0;
+    return typed > 0 ? typed : 0;
   }
+
+  /// His rupees on a bill, as typed — for everything that is not litres.
+  num get _otherFarmAmt {
+    final typed = num.tryParse(_otherFarm.text.trim()) ?? 0;
+    return typed > 0 ? typed : 0;
+  }
+
+  /// The farm's own rupees on that same bill.
+  num get _ourAmount {
+    final typed = num.tryParse(_ourAmt.text.trim()) ?? 0;
+    return typed > 0 ? typed : 0;
+  }
+
+  /// True where the two farms are each asked for their own rupees.
+  ///
+  /// Everything the other farm shares that is not litres: feed, rent, a
+  /// bill split some way of its own. The farm reads that share off the
+  /// bill itself and never off a ratio — it differs bill to bill.
+  bool get _otherFarmInRupees => _otherFarmAsked && !_otherFarmInLitres;
+
+  /// Both farms' rupees together, where they are asked for separately.
+  num get _bothAmount => _ourAmount + _otherFarmAmt;
+
+  /// Whether either of the two farm boxes has anything in it.
+  ///
+  /// Nothing typed in either means the entry is not shared at all, and
+  /// the total goes back to being the farm's own single box — filling one
+  /// box must leave the other alone and must not take the whole entry
+  /// over.
+  bool get _splitTyped =>
+      _ourAmt.text.trim().isNotEmpty || _otherFarm.text.trim().isNotEmpty;
 
   /// His part of this entry, or zero when the box is empty or not a number.
   ///
@@ -453,7 +497,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       final his = (_otherFarmLitres * rate).round();
       return his > _amount ? _amount : his;
     }
-    final typed = num.tryParse(_otherFarm.text.trim()) ?? 0;
+    final typed = _otherFarmAmt;
     if (typed <= 0) return 0;
     return typed > _amount ? _amount : typed;
   }
@@ -464,10 +508,37 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       (_type == TxnType.sale && _category == milkCategory) ||
       (_type == TxnType.purchase && _category == milkBoughtInCategory);
 
+  /// Either farm's box typed in: the total is what the two come to.
+  ///
+  /// Written here rather than in the boxes, so the two of them cannot
+  /// come to disagree about what adding up means.
+  void _fromFarmBoxes() {
+    if (_syncing) return;
+    _syncing = true;
+    if (_otherFarmInLitres) {
+      final both = _ourLitres + _otherFarmLitres;
+      _qty.text = both <= 0
+          ? ''
+          : (both % 1 == 0 ? both.toInt().toString() : both.toString());
+      final r = num.tryParse(_rate.text.trim());
+      if (r != null && both > 0) {
+        final t = both * r;
+        _total.text = t % 1 == 0 ? t.toInt().toString() : t.toStringAsFixed(2);
+      }
+    } else if (_splitTyped) {
+      final both = _bothAmount;
+      _total.text = both <= 0
+          ? ''
+          : (both % 1 == 0 ? both.toInt().toString() : both.toString());
+    }
+    _syncing = false;
+    setState(() {});
+  }
+
   /// Quantity times rate fills the total.
   void _fromQtyRate() {
     if (_syncing) return;
-    final q = num.tryParse(_qty.text.trim());
+    final q = _otherFarmInLitres ? _allLitres : num.tryParse(_qty.text.trim());
     final r = num.tryParse(_rate.text.trim());
     if (q == null || r == null) return;
     _syncing = true;
@@ -1182,49 +1253,75 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             ),
           ],
 
-          // Whose milk, asked before any figure is typed.
-          //
-          // One tap instead of arithmetic. A load that was all his used to
-          // mean typing the same number into two boxes — the farm working
-          // out the figures that would tell the app something it could
-          // simply have been asked.
-          if (_otherFarmInLitres) ...[
-            const SizedBox(height: T.gap),
-            Kicker('Whose milk is this?'),
-            const SizedBox(height: 6),
-            Segmented<_Whose>(
-              value: _whose,
-              options: [
-                (_Whose.ours, 'All ours'),
-                (_Whose.both, 'Both'),
-                (_Whose.his, 'All $_otherFarmName\'s'),
-              ],
-              tone: T.accent600,
-              onChanged: (v) => setState(() => _whose = v),
-            ),
-          ],
-
           if (measured) ...[
             const SizedBox(height: T.gap),
+
+            // The two farms, each in its own box.
+            //
+            // The farm reads its sheet across — a Char Yar column and a
+            // Samad column side by side — and types what each column
+            // says. Asked for the total and then "how many of those are
+            // his", somebody has to do the subtraction in his head before
+            // he can type anything, and a subtraction nobody wrote down
+            // is the one mistake nobody catches.
+            //
+            // His box carries its own colour on its label, its edge and
+            // the ground behind it, because the two are a single slip
+            // apart all day and the slip is silent: nothing about the
+            // entry looks wrong afterwards, the litres simply sat under
+            // the wrong farm's name and the money followed them.
+            //
+            // Filling one box leaves the other alone. A day that was all
+            // the farm's own is one box and nothing else to think about.
+            if (_otherFarmInLitres) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Field(
+                      label: 'Char Yar — litres',
+                      controller: _ourQty,
+                      keyboardType: TextInputType.number,
+                      hint: '0',
+                      onChanged: (_) => _fromFarmBoxes(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Field(
+                      label: '$_otherFarmName — litres',
+                      controller: _otherQty,
+                      keyboardType: TextInputType.number,
+                      hint: '0',
+                      tone: T.accent600,
+                      onChanged: (_) => _fromFarmBoxes(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
+
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
                   flex: 3,
-                  child: Field(
-                    // Named for the answer above it, so the box never has
-                    // to be read twice to know what it is being asked for.
-                    label: switch (_whose) {
-                      _ when !_otherFarmInLitres => 'Qty',
-                      _Whose.ours => 'Qty',
-                      _Whose.his => 'Qty — all his',
-                      _Whose.both => 'Qty — both farms together',
-                    },
-                    controller: _qty,
-                    keyboardType: TextInputType.number,
-                    hint: '0',
-                    onChanged: (_) => _fromQtyRate(),
-                  ),
+                  child: _otherFarmInLitres
+                      // Added up, never typed: a total somebody can type
+                      // over is a total that can disagree with the two
+                      // halves printed right above it.
+                      ? _Added(
+                          label: 'Both farms together',
+                          value: _allLitres > 0 ? qty(_allLitres) : '—',
+                        )
+                      : Field(
+                          label: 'Qty',
+                          controller: _qty,
+                          keyboardType: TextInputType.number,
+                          hint: '0',
+                          onChanged: (_) => _fromQtyRate(),
+                        ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1250,36 +1347,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
               ],
             ),
 
-            // Whose litres, on the one screen where the two farms' milk
-            // leaves together.
-            //
-            // The farm asked for this box to look nothing like the one
-            // above it, and the reason is the only one that matters here:
-            // the two are a single slip apart all day, and the slip is
-            // silent. Nothing about the entry looks wrong afterwards — the
-            // litres simply sat under the wrong farm's name, the money
-            // followed them, and it is found a month later or not at all.
-            //
-            // So his box carries its own colour on its label, its edge and
-            // the ground behind it, and the line beneath says in words what
-            // the two boxes have just been made to mean.
-            // Only where the load was shared. All ours and all his each
-            // have their answer already, and a box that can only repeat
-            // what was just said is a box to get wrong.
-            if (_otherFarmInLitres && _whose == _Whose.both) ...[
-              const SizedBox(height: 10),
-              Field(
-                label: '$_otherFarmName — his litres',
-                controller: _otherQty,
-                keyboardType: TextInputType.number,
-                hint: 'of the litres above, how many are his',
-                tone: T.accent600,
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
-
-            // What the two answers come to, in words, under whichever
-            // boxes are showing.
+            // What the two boxes have just been made to mean, in words.
             if (_otherFarmInLitres && _allLitres > 0) ...[
               const SizedBox(height: 6),
               Row(
@@ -1288,16 +1356,13 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                   const SizedBox(width: 5),
                   Expanded(
                     child: Text(
-                      switch (_whose) {
-                        _Whose.ours =>
-                          'All ${qty(_allLitres)} L is the '
-                              "farm's own.",
-                        _Whose.his =>
-                          'All ${qty(_allLitres)} L is $_otherFarmName\'s.',
-                        _Whose.both =>
-                          '${qty(_ourLitres)} L ours · '
-                              '${qty(_otherFarmLitres)} L $_otherFarmName',
-                      },
+                      _otherFarmLitres <= 0
+                          ? 'All ${qty(_allLitres)} L is the farm\'s own.'
+                          : _ourLitres <= 0
+                          ? 'All ${qty(_allLitres)} L is $_otherFarmName\'s.'
+                          : '${qty(_ourLitres)} L ours · '
+                                '${qty(_otherFarmLitres)} L $_otherFarmName '
+                                '· ${qty(_allLitres)} L in all',
                       style: T.meta.copyWith(
                         color: _otherFarmLitres > 0 ? T.accent700 : T.n600,
                       ),
@@ -1510,19 +1575,46 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             ),
             const SizedBox(height: 6),
             // Typed in rupees only where there are no litres to type.
-            // On milk his share was already given above, in litres, and
-            // asking the same thing twice in two units is how one entry
-            // comes to carry two answers.
-            if (!_otherFarmInLitres)
-              Field(
-                label: 'His share (Rs)',
-                controller: _otherFarm,
-                keyboardType: TextInputType.number,
-                hint: 'leave it empty if none of it is his',
-                tone: T.accent600,
-                onChanged: (_) => setState(() {}),
-              )
-            else
+            // On milk the two farms were already asked for above, in
+            // litres, and asking the same thing twice in two units is how
+            // one entry comes to carry two answers.
+            if (_otherFarmInRupees) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Field(
+                      label: 'Char Yar (Rs)',
+                      controller: _ourAmt,
+                      keyboardType: TextInputType.number,
+                      hint: '0',
+                      onChanged: (_) => _fromFarmBoxes(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Field(
+                      label: '$_otherFarmName (Rs)',
+                      controller: _otherFarm,
+                      keyboardType: TextInputType.number,
+                      hint: '0',
+                      tone: T.accent600,
+                      onChanged: (_) => _fromFarmBoxes(),
+                    ),
+                  ),
+                ],
+              ),
+              if (_splitTyped) ...[
+                const SizedBox(height: 8),
+                _Added(label: 'Both farms together', value: rs(_bothAmount)),
+              ],
+              const SizedBox(height: 5),
+              Text(
+                'Read it off the bill. Fill in whichever of the two this '
+                'one is — fill in only one and the other is left alone.',
+                style: T.meta,
+              ),
+            ] else
               Row(
                 children: [
                   Icon(Icons.functions, size: 15, color: T.accent700),
@@ -1739,17 +1831,35 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// Whose milk a load was, on a farm that sells two farms' milk together.
+/// A figure the form worked out, shown where a box would be.
 ///
-/// Three answers because there are three, and the farm should tap the one
-/// that happened rather than work out the figures that would say it. The
-/// everyday case is first and is what the form opens on.
-enum _Whose {
-  ours('All ours'),
-  both('Both'),
-  his('All his');
-
-  const _Whose(this.label);
+/// Looks like the boxes beside it and cannot be typed into, because it is
+/// the sum of two that can. A total somebody can type over is a total that
+/// can disagree with the halves printed right above it, and then there is
+/// no telling which of the two the farm meant.
+class _Added extends StatelessWidget {
+  const _Added({required this.label, required this.value});
 
   final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Kicker(label),
+      const SizedBox(height: 5),
+      Container(
+        height: 48,
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsetsDirectional.only(start: 12),
+        decoration: BoxDecoration(
+          color: T.n100,
+          borderRadius: const BorderRadius.all(Radius.circular(T.radiusSm)),
+          border: Border.all(color: T.n200, width: T.hairline),
+        ),
+        child: Text(value, style: T.bodyMid),
+      ),
+    ],
+  );
 }
