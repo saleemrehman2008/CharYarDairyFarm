@@ -34,6 +34,7 @@ class ExportService {
     await write('transactions', await _transactions());
     await write('orders', await _orders());
     await write('partners', await _partners());
+    await write('other-farm', await _otherFarm());
     await write('month-close', await _months());
     await write('udhaar', await _udhaar());
     await write('users', await _users());
@@ -177,6 +178,61 @@ class ExportService {
           p.profitHeld,
           p.withdrawn,
           ((ratios[p.id] ?? 0) * 1000).round() / 10,
+        ],
+    ];
+  }
+
+  /// The other farm's account, as its own tab.
+  ///
+  /// Its own rather than a column on the transactions tab, because that is
+  /// how the farm keeps it on paper: one sheet per thing that has a
+  /// balance. What the two farms owe each other is settled between the two
+  /// of them and read by both, and a page somebody has to filter before
+  /// they can add it up is a page that gets added up wrong.
+  ///
+  /// Every line, struck-off ones included, with the name of whoever struck
+  /// it. Nothing on this account is ever erased, and an export that
+  /// quietly left the removed lines out would be a different set of books
+  /// from the one in the app.
+  ///
+  /// `which run` is the ten-day stretch a line falls in — the 1st to the
+  /// 10th, then the 11th to the 20th, then the rest — because that is how
+  /// the buyers settle and how the farm reads both accounts.
+  static Future<List<List<Object?>>> _otherFarm() async {
+    final snap = await Db.farmEntries.orderBy('date').get();
+    final entries = snap.docs.map(FarmEntry.fromDoc).toList();
+
+    return [
+      [
+        'date',
+        'which run',
+        'what it is',
+        'which way',
+        'amount',
+        'buyer',
+        'note',
+        'from entry',
+        'written by',
+        'taken off',
+        'taken off by',
+      ],
+      for (final e in entries)
+        [
+          fmtDateFull(e.date),
+          runLabel(runIdOf(e.date)),
+          e.reason.label,
+          // Said in words rather than as the stored side, so the sheet can
+          // be read by somebody who has never seen the app.
+          e.side == FarmSide.weOweHim
+              ? 'the farm owes him'
+              : 'he owes the farm',
+          e.amount,
+          e.buyerName,
+          e.note,
+          e.txnId ?? '',
+          e.byName,
+          e.isDeleted ? 'yes' : '',
+          e.deletedByName ?? '',
         ],
     ];
   }
