@@ -2225,4 +2225,14 @@ const Map<String, String> urduScript = {
       'جب ہر خریدار پیسہ دے دے گا، وہ فارم کا اتنا دینا ہوگا',
   'Both figures already have the %s he owes the farm taken off — the feed, the rent, his share of the advance.':
       'دونوں اعداد میں سے %s پہلے ہی کاٹ لیا گیا ہے جو وہ فارم کا دینا ہے — فیڈ، کرایہ، ایڈوانس کا حصہ۔',
+  'Char Yar (Rs)': 'چار یار (روپے)',
+  '%s (Rs)': '%s (روپے)',
+  'Both farms together: %s — that is the total above.':
+      'دونوں فارم ملا کر: %s — یہی اوپر کا ٹوٹل ہے۔',
+  'Leave both empty if none of this entry is %s\'s.':
+      'دونوں خالی چھوڑ دیں اگر اس اندراج میں %s کا کچھ نہیں ہے۔',
+  'The two come to %s and the total says %s. The total is what the farm earned; put the halves right, or the total.':
+      'دونوں ملا کر %s بنتا ہے اور ٹوٹل %s کہہ رہا ہے۔ ٹوٹل وہ ہے جو فارم نے کمایا؛ دونوں حصے ٹھیک کریں، یا ٹوٹل۔',
+  'Entry corrected, but his account did not follow. %s':
+      'اندراج ٹھیک ہو گیا، لیکن اس کا اکاؤنٹ ساتھ نہیں چلا۔ %s',
 };

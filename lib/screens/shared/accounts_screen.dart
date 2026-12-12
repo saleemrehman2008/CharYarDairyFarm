@@ -11,6 +11,7 @@ import '../../services/accounting.dart';
 import '../../services/contribution_repo.dart';
 import '../../services/allocation.dart';
 import '../../services/db.dart';
+import '../../services/partner_farm_repo.dart';
 import '../../services/statement.dart';
 import '../../services/txn_repo.dart';
 import '../../state/farm_store.dart';
@@ -2394,7 +2395,13 @@ class _LedgerRow extends StatelessWidget {
                 // a row that carried one figure and no word about the
                 // other was a row two partners could read two ways and
                 // both be sure they were right.
-                if (txn.otherAmount > 0)
+                // Switched off, the second farm leaves the page whole:
+                // its own screen, the boxes on both forms, the chips, and
+                // this line too. A row still naming Samad on a page the
+                // farm had turned him off on was the figure nobody could
+                // account for.
+                if (txn.otherAmount > 0 &&
+                    context.watch<Session>().features.partnerFarm)
                   Text(
                     l.t4(
                       'ours %s · %s %s',
@@ -3364,6 +3371,59 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
   late final _note = TextEditingController(text: widget.txn.note);
   late final _handledBy = TextEditingController(text: widget.txn.handledBy);
 
+  /// The two farms' own rupees on this entry, as typed.
+  ///
+  /// Prefilled from the entry, so a share already on it can be read and put
+  /// right rather than typed again from nothing.
+  late final _ourCut = TextEditingController(
+    text: widget.txn.otherAmount <= 0 ? '' : '${widget.txn.ourAmount.round()}',
+  );
+  late final _hisCut = TextEditingController(
+    text: widget.txn.otherAmount <= 0
+        ? ''
+        : '${widget.txn.otherAmount.round()}',
+  );
+
+  num get _ourCutAmt {
+    final t = num.tryParse(_ourCut.text.trim()) ?? 0;
+    return t > 0 ? t : 0;
+  }
+
+  num get _hisCutAmt {
+    final t = num.tryParse(_hisCut.text.trim()) ?? 0;
+    return t > 0 ? t : 0;
+  }
+
+  num get _bothCuts => _ourCutAmt + _hisCutAmt;
+  num get _typedTotal => num.tryParse(_total.text.trim()) ?? 0;
+
+  /// Whether either box has anything in it.
+  ///
+  /// Both empty means the entry is not shared at all, and the share comes
+  /// off it — which is how a share put on by mistake is taken back off.
+  bool get _sharesTyped =>
+      _ourCut.text.trim().isNotEmpty || _hisCut.text.trim().isNotEmpty;
+
+  /// The two boxes fill the total, the way they do on the entry form.
+  ///
+  /// The total is never typed over while they are in use: a total somebody
+  /// can type past is a total that can disagree with the halves printed
+  /// right above it.
+  void _fromShares() {
+    final both = _bothCuts;
+    if (_sharesTyped && both > 0) {
+      _total.text = both % 1 == 0 ? both.toInt().toString() : both.toString();
+      final q = num.tryParse(_qty.text.trim());
+      if (q != null && q > 0) {
+        final rate = both / q;
+        _rate.text = rate % 1 == 0
+            ? rate.toInt().toString()
+            : rate.toStringAsFixed(2);
+      }
+    }
+    setState(() {});
+  }
+
   late String _category = widget.txn.category;
   bool? _capital;
   late MilkShift? _shift = widget.txn.shift;
@@ -3444,6 +3504,8 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
     _total.dispose();
     _note.dispose();
     _handledBy.dispose();
+    _ourCut.dispose();
+    _hisCut.dispose();
     super.dispose();
   }
 
@@ -3509,6 +3571,10 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
   Future<void> _save() async {
     final l = L.read(context);
     final store = context.read<FarmStore>();
+    final sharing = context.read<Session>().features.partnerFarm;
+    // Read before anything is awaited: after an await this sheet may be
+    // gone, and the context with it.
+    final actor = context.read<Session>().actor;
     final amount = num.tryParse(_total.text.trim()) ?? 0;
     if (_party.text.trim().isEmpty) {
       toast(context, l.t('Who is this entry for? Add a party name.'));
@@ -3537,6 +3603,10 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
         receipt: _newReceipt,
         wageFor: _isWage ? _wageKey : null,
         amount: amount,
+        // What the farm wrote down. Both boxes left empty takes the share
+        // off the entry altogether — a share put on by mistake has to have
+        // a way back too.
+        otherAmount: sharing ? (_sharesTyped ? _hisCutAmt : 0) : null,
         note: _note.text,
         handledBy: _handledBy.text,
         // Only when this sheet was allowed to ask. Sent on an entry with
@@ -3547,6 +3617,40 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
         date: _date,
         earliest: periodFirstDay(_period(store)),
       );
+      // And his own account, brought into step with it.
+      //
+      // One act, two rows. Written after the entry and in its own try: the
+      // entry is the farm's own record and has to stand whatever happens
+      // next, and a row that fails to go on his page can be put on by hand
+      // from there — see [PartnerFarmRepo.matchTo].
+      if (sharing) {
+        try {
+          await PartnerFarmRepo.matchTo(
+            actor,
+            txnId: widget.txn.id,
+            share: _sharesTyped ? _hisCutAmt : 0,
+            date: _date,
+            // Money the farm paid out is money he owes it back; money it
+            // took in for his milk is money it owes him.
+            side: widget.txn.type.isIncoming
+                ? FarmSide.weOweHim
+                : FarmSide.heOwesUs,
+            reason: widget.txn.type.isIncoming
+                ? FarmReason.milkMoney
+                : FarmReason.feed,
+            note: _category,
+            buyerName: widget.txn.type.isIncoming ? _party.text.trim() : '',
+          );
+        } catch (e) {
+          if (mounted) {
+            toast(
+              context,
+              l.t2('Entry corrected, but his account did not follow. %s', e),
+            );
+          }
+        }
+      }
+
       if (!mounted) return;
       await _offerToMoveTheMoney(store);
       if (!mounted) return;
@@ -3708,6 +3812,10 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
     final l = L.of(context);
     final t = widget.txn;
     final canSaySettled = _canSaySettled(context.watch<FarmStore>());
+    final session = context.watch<Session>();
+    final otherName = session.settings.partnerFarmName;
+    // Asked only where the farm keeps a second farm's account at all.
+    final sharing = session.features.partnerFarm;
 
     return SafeArea(
       top: false,
@@ -3843,6 +3951,82 @@ class _EditEntrySheetState extends State<EditEntrySheet> {
                 keyboardType: TextInputType.number,
                 hint: '0',
               ),
+              // The two farms' shares of this one entry.
+              //
+              // The entry form has asked for these since the two farms
+              // started sending milk out on one round. This sheet never
+              // did — so a share typed wrong, or left off on the day, had
+              // no door back, and the farm was writing "Samad 50" into the
+              // note box instead, where no figure can be added up. On the
+              // day this was found, not one entry in the whole ledger
+              // carried a share, and eighty-seven notes mentioned him.
+              //
+              // In rupees, both of them, where the entry form asks for
+              // litres. A correction is made against a figure that already
+              // exists and rupees is the unit his account is kept in; the
+              // gate counts litres, the desk settles rupees.
+              //
+              // Filling one leaves the other alone. Neither is a share of
+              // the other — they are two farms' own figures, and the total
+              // below is what they come to.
+              if (sharing) ...[
+                const SizedBox(height: T.gap),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Field(
+                        label: l.t('Char Yar (Rs)'),
+                        controller: _ourCut,
+                        keyboardType: TextInputType.number,
+                        hint: '0',
+                        onChanged: (_) => _fromShares(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Field(
+                        label: l.t2('%s (Rs)', otherName),
+                        controller: _hisCut,
+                        keyboardType: TextInputType.number,
+                        hint: '0',
+                        tone: T.accent600,
+                        onChanged: (_) => _fromShares(),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _sharesTyped
+                      ? l.t2(
+                          'Both farms together: %s — that is the total above.',
+                          rs(_bothCuts),
+                        )
+                      : l.t2(
+                          'Leave both empty if none of this entry is %s\'s.',
+                          otherName,
+                        ),
+                  style: T.meta.copyWith(
+                    color: _sharesTyped && _bothCuts != _typedTotal
+                        ? T.moneyOut
+                        : T.n600,
+                  ),
+                ),
+                if (_sharesTyped && _bothCuts != _typedTotal)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      l.t3(
+                        'The two come to %s and the total says %s. The '
+                        'total is what the farm earned; put the halves '
+                        'right, or the total.',
+                        rs(_bothCuts),
+                        rs(_typedTotal),
+                      ),
+                      style: T.meta.copyWith(color: T.moneyOut),
+                    ),
+                  ),
+              ],
 
               // Whether the money moved as this was written.
               //

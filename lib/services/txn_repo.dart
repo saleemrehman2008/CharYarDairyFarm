@@ -635,6 +635,20 @@ class TxnRepo {
     /// it stands, which is what every caller but the correction sheet wants.
     bool? settled,
 
+    /// How much of the entry is the other farm's — see [Txn.otherAmount].
+    ///
+    /// Null leaves it as it stands, which is what every caller but the
+    /// correction sheet wants. Zero clears it: the entry was marked shared
+    /// and is not.
+    ///
+    /// The entry form has asked for this since the two farms started
+    /// sending milk out on one round; the correction sheet never did. So a
+    /// share typed wrong, or left off on the day, had no door back — and
+    /// the farm was writing "Samad 50" into the note box instead, where no
+    /// figure can be added up. His own account is brought into step by
+    /// [PartnerFarmRepo.matchTo], which the sheet calls with this.
+    num? otherAmount,
+
     /// Which month's wage this is, as '2026-11'.
     ///
     /// A salary entry said what it was and what it cost and never which
@@ -816,6 +830,28 @@ class TxnRepo {
         from: txn.paid ? 'Paid' : 'On the account',
         to: settled ? 'Paid' : 'On the account',
       ));
+    }
+
+    // The other farm's share of this entry.
+    //
+    // Never more than the entry itself: a share larger than the bill would
+    // put a figure on his account that no paper backs. Taken off the
+    // document altogether when it goes to nothing, rather than stored as a
+    // zero — the field's absence is what the rest of the app reads as "not
+    // shared", and a stored 0 would read as shared for nothing.
+    if (otherAmount != null) {
+      final worth = amount ?? txn.amount;
+      final his = otherAmount <= 0
+          ? 0
+          : (otherAmount > worth ? worth : otherAmount);
+      if (his != txn.otherAmount) {
+        fresh['otherAmount'] = his <= 0 ? FieldValue.delete() : his;
+        changes.add((
+          field: 'The other farm\'s share',
+          from: txn.otherAmount <= 0 ? '—' : '${txn.otherAmount.round()}',
+          to: his <= 0 ? '—' : '${his.round()}',
+        ));
+      }
     }
 
     if (wageFor != null && wageFor != txn.wageFor) {

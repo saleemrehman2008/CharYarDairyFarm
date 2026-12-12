@@ -2082,4 +2082,14 @@ const Map<String, String> romanUrdu = {
       'Jab har buyer paisa de dega, wo farm ka itna dena hoga',
   'Both figures already have the %s he owes the farm taken off — the feed, the rent, his share of the advance.':
       'Dono figures me se %s pehle hi kaat liya gaya hy jo wo farm ka dena hy — feed, kiraya, advance ka hissa.',
+  'Char Yar (Rs)': 'Char Yar (Rs)',
+  '%s (Rs)': '%s (Rs)',
+  'Both farms together: %s — that is the total above.':
+      'Dono farm mila kar: %s — yehi uper ka total hy.',
+  'Leave both empty if none of this entry is %s\'s.':
+      'Dono khaali chhor dein agar is entry me %s ka kuch ni hy.',
+  'The two come to %s and the total says %s. The total is what the farm earned; put the halves right, or the total.':
+      'Dono mila kar %s banta hy or total %s keh raha hy. Total wo hy jo farm ne kamaya; dono hisse theek karein, ya total.',
+  'Entry corrected, but his account did not follow. %s':
+      'Entry theek ho gayi, lekin us ka account saath ni chala. %s',
 };

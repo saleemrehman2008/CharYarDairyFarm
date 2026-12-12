@@ -252,6 +252,95 @@ class PartnerFarmRepo {
     );
   }
 
+  /// Brings his side of one corrected entry back into step with it.
+  ///
+  /// A shared entry is one act written as two rows: the farm's own, and his
+  /// share on his account. Adding one wrote both. Correcting one wrote only
+  /// the farm's, so his share could be typed into a correction and land
+  /// nowhere — which is how an entry comes to say Samad is owed ten
+  /// thousand on a page where his account has never heard of it.
+  ///
+  /// The row to put right is found by the entry it came out of, which is
+  /// why [FarmEntry.txnId] is written in the first place. Three cases, and
+  /// the farm meets all three: a share that was there and changed, one that
+  /// was never there, and one that has been taken back to nothing.
+  ///
+  /// Taking it back to nothing strikes the row out rather than erasing it.
+  /// Nothing on this account is ever erased — a figure that can leave
+  /// without a reason beside it is the whole reason these books exist.
+  static Future<void> matchTo(
+    Actor actor, {
+    required String txnId,
+    required num share,
+    required DateTime date,
+    required FarmSide side,
+    required FarmReason reason,
+    String note = '',
+    String buyerName = '',
+  }) async {
+    final found = await Db.farmEntries
+        .where('txnId', isEqualTo: txnId)
+        .get()
+        .then((s) => s.docs.map(FarmEntry.fromDoc).toList());
+    final live = found.where((e) => !e.isDeleted).toList();
+
+    if (share <= 0) {
+      for (final e in live) {
+        await remove(actor, e);
+      }
+      return;
+    }
+
+    if (live.isEmpty) {
+      // Nothing live to correct. A row that was struck off and is being
+      // typed back in comes back rather than being written twice, so his
+      // page does not grow a second copy of one act.
+      final struck = found.where((e) => e.isDeleted).toList();
+      if (struck.isEmpty) {
+        await add(
+          actor,
+          date: date,
+          side: side,
+          reason: reason,
+          amount: share,
+          note: note,
+          buyerName: buyerName,
+          txnId: txnId,
+        );
+        return;
+      }
+      await restore(actor, struck.first);
+      await correct(
+        actor,
+        struck.first,
+        date: date,
+        side: side,
+        reason: reason,
+        amount: share,
+        note: note,
+        buyerName: buyerName,
+      );
+      return;
+    }
+
+    // Already there. Corrected in place, and the extra copies of one act —
+    // which these books should never hold — struck off rather than left to
+    // double his balance.
+    await correct(
+      actor,
+      live.first,
+      date: date,
+      side: side,
+      reason: reason,
+      amount: share,
+      note: note,
+      buyerName: buyerName,
+    );
+    for (final e in live.skip(1)) {
+      await remove(actor, e);
+    }
+  }
+
   /// Takes a line out of the figures without taking it off the page.
   ///
   /// Nothing here is ever erased. The line stays, struck through, with the

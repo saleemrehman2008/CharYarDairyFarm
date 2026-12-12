@@ -12,6 +12,7 @@ import '../shared/cofounders_screen.dart';
 import '../shared/orders_screen.dart';
 import 'master_home.dart';
 import 'more_screen.dart';
+import 'partner_farm_screen.dart';
 
 class MasterRoot extends StatelessWidget {
   const MasterRoot({super.key});
@@ -83,6 +84,22 @@ class _MasterTabsState extends State<_MasterTabs> {
         title: l.t('Accounts'),
         body: AccountsScreen(initialFilter: _accountsFilter, inShell: true),
       ),
+      // The second farm, where the farm keeps one.
+      //
+      // In the place the Approvals tab used to hold, and that is the farm's
+      // own ordering: approving a shop order or a khaata sign-up is the
+      // master's job, and what the four of them actually open this app for
+      // is the money. Half the milk on the round is Samad's, and a
+      // co-founder who could not see his side of it was being asked to
+      // take another partner's word for a third of the ledger.
+      if (f.partnerFarm)
+        TabDef(
+          id: 'otherFarm',
+          label: context.watch<Session>().settings.partnerFarmName,
+          icon: Icons.agriculture_outlined,
+          title: context.watch<Session>().settings.partnerFarmName,
+          body: const PartnerFarmScreen(),
+        ),
       TabDef(
         id: 'partners',
         label: l.t('Co-founders'),
