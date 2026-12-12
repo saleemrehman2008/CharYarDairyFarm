@@ -61,9 +61,14 @@ class Books {
        expenses = monthTxns
            .where((t) => t.type == TxnType.expense && !t.isWageAdvance)
            .fold<num>(0, (a, t) => a + t.ourAmount),
+       // The farm's own, like [purchases]. A chaff cutter bought on one
+       // bill for two farms is the farm's asset only as far as the farm
+       // paid for it; his half is money he owes, and it is on his account.
+       // Counted in full here it was counted twice — once as a thing the
+       // farm owns and once as a thing it is owed.
        assetsBought = monthTxns
            .where((t) => t.isCapitalAsset)
-           .fold<num>(0, (a, t) => a + t.amount),
+           .fold<num>(0, (a, t) => a + t.ourAmount),
        receipts = _sum(monthTxns, TxnType.receipt),
        loosePayments = monthTxns
            .where((t) => t.isLoosePayment)
