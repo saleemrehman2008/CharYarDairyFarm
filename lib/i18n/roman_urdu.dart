@@ -2092,4 +2092,11 @@ const Map<String, String> romanUrdu = {
       'Dono mila kar %s banta hy or total %s keh raha hy. Total wo hy jo farm ne kamaya; dono hisse theek karein, ya total.',
   'Entry corrected, but his account did not follow. %s':
       'Entry theek ho gayi, lekin us ka account saath ni chala. %s',
+  'Buyer names to put right': 'Buyer k naam theek karne hain',
+  '%s lines on his account carry the Sheet\'s name for a buyer instead of the farm\'s own. No figure changes. Until they match, the app cannot tell which of his runs a buyer has paid for, so all of his milk reads as still out with a buyer.':
+      'Us ke account ki %s lines par buyer ka naam Sheet wala hy, farm ka apna nahi. Koi figure nahi badlega. Jab tak naam na milein, app ye nahi bata sakti k kis run ka paisa buyer ne diya hy — is liye us ka sara doodh "abhi buyer k pass" dikhta hy.',
+  'Put %s buyer names right': '%s buyer naam theek karein',
+  'Write %s and put %s names right': '%s likhein or %s naam theek karein',
+  '%s lines written, %s buyer names put right.':
+      '%s lines likh di gayin, %s buyer naam theek kar diye.',
 };

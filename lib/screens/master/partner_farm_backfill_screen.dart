@@ -34,6 +34,7 @@ class PartnerFarmBackfillScreen extends StatefulWidget {
 class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
   bool _busy = false;
   int _done = 0;
+  int _fixed = 0;
 
   Future<void> _write(BackfillPlan plan, Actor actor) async {
     final l = L.read(context);
@@ -41,8 +42,21 @@ class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
     setState(() {
       _busy = true;
       _done = 0;
+      _fixed = 0;
     });
     try {
+      // The names first. These lines are already on the account and right
+      // about the day, the side and the figure — only the buyer on them is
+      // the spreadsheet's name rather than the farm's. Put right before
+      // anything new goes on, so that if the write stops halfway the part
+      // that was already there has at least stopped lying about whether
+      // his milk has been paid for.
+      for (final r in plan.toRename) {
+        await PartnerFarmRepo.correct(actor, r.was, buyerName: r.name);
+        if (!mounted) return;
+        setState(() => _fixed++);
+      }
+
       for (final line in plan.toWrite) {
         await PartnerFarmRepo.add(
           actor,
@@ -58,7 +72,17 @@ class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
       }
       if (!mounted) return;
       messenger.showSnackBar(
-        SnackBar(content: Text(l.t2('%s lines written.', '$_done'))),
+        SnackBar(
+          content: Text(
+            _fixed == 0
+                ? l.t2('%s lines written.', '$_done')
+                : l.t3(
+                    '%s lines written, %s buyer names put right.',
+                    '$_done',
+                    '$_fixed',
+                  ),
+          ),
+        ),
       );
       Navigator.of(context).pop();
     } catch (e) {
@@ -116,6 +140,45 @@ class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
                       ),
               ),
               const SizedBox(height: T.gap),
+
+              // Said before anything is tapped, and said as what it is. The
+              // figures do not move by a rupee; what moves is whether the
+              // app can tell that a run has been paid for. Under the
+              // spreadsheet's name for a buyer it could not, and every
+              // rupee of his milk read as still sitting with a buyer.
+              if (plan.toRename.isNotEmpty) ...[
+                RegCard(
+                  stripe: T.accent600,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Kicker(l.t('Buyer names to put right')),
+                      const SizedBox(height: 6),
+                      Text(
+                        l.t2(
+                          '%s lines on his account carry the Sheet\'s name '
+                              'for a buyer instead of the farm\'s own. No figure '
+                              'changes. Until they match, the app cannot tell '
+                              'which of his runs a buyer has paid for, so all of '
+                              'his milk reads as still out with a buyer.',
+                          '${plan.toRename.length}',
+                        ),
+                        style: T.body,
+                      ),
+                      const SizedBox(height: 8),
+                      for (final pair in _namePairs(plan))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text(
+                            '${pair.$1}  →  ${pair.$2}',
+                            style: T.bodyMid.copyWith(color: T.accent700),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: T.gap),
+              ],
 
               if (plan.nothingToDo)
                 EmptyNote(
@@ -188,7 +251,22 @@ class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
                           '$_done',
                           '${plan.toWrite.length}',
                         )
-                      : l.t2('Write all %s', '${plan.toWrite.length}'),
+                      : plan.toWrite.isEmpty
+                      // Only names to put right. A button that says
+                      // "write all 0" while it is about to correct a
+                      // hundred and twenty-five lines is how a farm taps
+                      // something it did not mean to.
+                      ? l.t2(
+                          'Put %s buyer names right',
+                          '${plan.toRename.length}',
+                        )
+                      : plan.toRename.isEmpty
+                      ? l.t2('Write all %s', '${plan.toWrite.length}')
+                      : l.t3(
+                          'Write %s and put %s names right',
+                          '${plan.toWrite.length}',
+                          '${plan.toRename.length}',
+                        ),
                   busy: _busy,
                   onPressed: () => _write(plan, session.actor),
                 ),
@@ -199,6 +277,19 @@ class _PartnerFarmBackfillScreenState extends State<PartnerFarmBackfillScreen> {
       ),
     );
   }
+}
+
+/// The renames as one row per pair of names rather than one per line, so a
+/// hundred and twenty-five lines read as the two names they actually are.
+List<(String, String)> _namePairs(BackfillPlan plan) {
+  final seen = <String>{};
+  final out = <(String, String)>[];
+  for (final r in plan.toRename) {
+    final from = r.was.buyerName.isEmpty ? '—' : r.was.buyerName;
+    final k = '$from|${r.name}';
+    if (seen.add(k)) out.add((from, r.name));
+  }
+  return out;
 }
 
 class _LineRow extends StatelessWidget {

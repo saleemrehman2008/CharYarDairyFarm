@@ -78,12 +78,32 @@ List<BackfillLine> get sheetLines => [
 /// matched against what is there by its day, its side and its figure, and a
 /// line already on the account is reported rather than written.
 class BackfillPlan {
-  const BackfillPlan({required this.toWrite, required this.alreadyThere});
+  const BackfillPlan({
+    required this.toWrite,
+    required this.alreadyThere,
+    this.toRename = const [],
+  });
 
   final List<BackfillLine> toWrite;
   final List<BackfillLine> alreadyThere;
 
-  bool get nothingToDo => toWrite.isEmpty;
+  /// Lines already on the account under the spreadsheet's name for a buyer
+  /// rather than the farm's own.
+  ///
+  /// The first import carried the names off the sheet — AMIR DAIRY, BABAR
+  /// DERO — and the farm's own ledger says Aamir Dairy and Babar Dairy. One
+  /// buyer under two names is two buyers as far as anything that groups by
+  /// name is concerned, and what groups by name here is the question of
+  /// whether his milk has been paid for: a run is read as collected when
+  /// the farm's own sale to that buyer in those ten days has been settled.
+  /// Under the sheet's name no run ever matched, so every rupee of his milk
+  /// read as still sitting with a buyer.
+  ///
+  /// Corrected rather than written again. The line is right about the day,
+  /// the side and the figure; only the name on it is the other book's.
+  final List<({FarmEntry was, String name})> toRename;
+
+  bool get nothingToDo => toWrite.isEmpty && toRename.isEmpty;
   int get lines => toWrite.length + alreadyThere.length;
 
   num get owedHim => toWrite
@@ -99,8 +119,9 @@ class BackfillPlan {
   static const missing = [
     'the Rs 4,00,000 already handed to him — the sheet has no row for it',
     "Hafiz's Rs 3,00,000 security — the word appears in no tab of the book",
-    'his Hafiz Dairy milk — that is khaata, and lands on his account when '
-        'the two farms settle a rate on those days',
+    'his Hafiz Dairy milk — 85 litres over 5–11 December are in the sheet '
+        'with no rate against them, so they land on his account when the '
+        'two farms settle a rate on those days',
   ];
 }
 
@@ -108,40 +129,39 @@ class BackfillPlan {
 ///
 /// Day, side and figure. Not the note: the note is this app's wording and the
 /// sheet's wording is different, so matching on it would call every line new.
-bool _onItAlready(BackfillLine l, List<FarmEntry> have) => have.any(
-  (e) =>
-      e.side == l.side &&
-      e.amount == l.amount &&
-      e.date.year == l.date.year &&
-      e.date.month == l.date.month &&
-      e.date.day == l.date.day,
-);
+/// Not the buyer either — the name is the very thing that may be wrong, and
+/// matching on it would write a second copy of every line instead of putting
+/// the first right.
+bool _sameLine(BackfillLine l, FarmEntry e) =>
+    e.side == l.side &&
+    e.amount == l.amount &&
+    e.date.year == l.date.year &&
+    e.date.month == l.date.month &&
+    e.date.day == l.date.day;
 
 BackfillPlan planBackfill(List<BackfillLine> lines, List<FarmEntry> have) {
   final fresh = <BackfillLine>[];
   final old = <BackfillLine>[];
+  final rename = <({FarmEntry was, String name})>[];
   // Lines already matched, so two identical days in the sheet do not both
   // match the one entry on the account and leave the second unwritten.
   final used = <FarmEntry>[];
   for (final l in lines) {
-    final left = have.where((e) => !used.contains(e)).toList();
-    if (_onItAlready(l, left)) {
-      old.add(l);
-      used.add(
-        left.firstWhere(
-          (e) =>
-              e.side == l.side &&
-              e.amount == l.amount &&
-              e.date.year == l.date.year &&
-              e.date.month == l.date.month &&
-              e.date.day == l.date.day,
-        ),
-      );
-    } else {
+    final match = have
+        .where((e) => !used.contains(e) && _sameLine(l, e))
+        .firstOrNull;
+    if (match == null) {
       fresh.add(l);
+      continue;
+    }
+    old.add(l);
+    used.add(match);
+    // Right line, other book's name for the buyer.
+    if (partyKey(match.buyerName) != partyKey(l.buyerName)) {
+      rename.add((was: match, name: l.buyerName));
     }
   }
-  return BackfillPlan(toWrite: fresh, alreadyThere: old);
+  return BackfillPlan(toWrite: fresh, alreadyThere: old, toRename: rename);
 }
 
 /// Read off the farm's own book on 10 December 2026. Sixty-five days of his
@@ -155,7 +175,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -165,7 +185,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     3600,
     '18 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -175,7 +195,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4400,
     '22 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -185,7 +205,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -195,7 +215,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -205,7 +225,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -215,7 +235,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -225,7 +245,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -235,7 +255,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -245,7 +265,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4200,
     '21 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -255,7 +275,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -265,7 +285,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -275,7 +295,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -285,7 +305,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -295,7 +315,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -305,7 +325,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -315,7 +335,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5600,
     '28 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -325,7 +345,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5600,
     '28 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -335,7 +355,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -345,7 +365,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -355,7 +375,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -365,7 +385,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5200,
     '26 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -375,7 +395,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -385,7 +405,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -395,7 +415,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -405,7 +425,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4600,
     '23 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -415,7 +435,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6000,
     '30 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -425,7 +445,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -435,7 +455,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5200,
     '26 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -445,7 +465,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -455,7 +475,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5200,
     '26 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -465,7 +485,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -475,7 +495,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     4800,
     '24 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -485,7 +505,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -495,7 +515,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5600,
     '28 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -505,7 +525,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5200,
     '26 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -515,7 +535,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -525,7 +545,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5000,
     '25 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -535,7 +555,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5200,
     '26 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -545,7 +565,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -555,7 +575,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -565,7 +585,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5400,
     '27 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -575,7 +595,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5800,
     '29 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -585,7 +605,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     5800,
     '29 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -595,7 +615,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6000,
     '30 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -605,7 +625,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6000,
     '30 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -615,7 +635,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6800,
     '34 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -625,7 +645,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6400,
     '32 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -635,7 +655,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6600,
     '33 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -645,7 +665,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6800,
     '34 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -655,7 +675,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     7000,
     '35 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -665,7 +685,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     6600,
     '33 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -675,7 +695,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     7400,
     '37 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -685,7 +705,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     7200,
     '36 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -695,7 +715,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     7800,
     '39 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -705,7 +725,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     7800,
     '39 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -715,7 +735,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8000,
     '40 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -725,7 +745,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8000,
     '40 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -735,7 +755,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8000,
     '40 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -745,7 +765,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8000,
     '40 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -755,7 +775,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8400,
     '42 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -765,7 +785,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8200,
     '41 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -775,7 +795,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8600,
     '43 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -785,7 +805,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8400,
     '42 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -795,7 +815,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8400,
     '42 L morning at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -805,7 +825,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8400,
     '42 L evening at 200',
-    'BABAR DERO',
+    'Babar Dairy',
   ),
   (
     2026,
@@ -815,7 +835,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8400,
     '42 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -825,7 +845,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8600,
     '43 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -835,7 +855,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9000,
     '45 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -845,7 +865,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8800,
     '44 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -855,7 +875,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9000,
     '45 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -865,7 +885,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9200,
     '46 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -875,7 +895,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9200,
     '46 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -885,7 +905,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     8800,
     '44 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -895,7 +915,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9000,
     '45 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -905,7 +925,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9400,
     '47 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -915,7 +935,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9200,
     '46 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -925,7 +945,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9000,
     '45 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -935,7 +955,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9400,
     '47 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -945,7 +965,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9200,
     '46 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -955,7 +975,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9600,
     '48 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -965,7 +985,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -975,7 +995,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -985,7 +1005,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -995,7 +1015,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9600,
     '48 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1005,7 +1025,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9600,
     '48 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1015,7 +1035,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1025,7 +1045,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9400,
     '47 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1035,7 +1055,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1045,7 +1065,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1055,7 +1075,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10800,
     '54 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1065,7 +1085,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1075,7 +1095,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10600,
     '53 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1085,7 +1105,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1095,7 +1115,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10800,
     '54 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1105,7 +1125,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10400,
     '52 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1115,7 +1135,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     11000,
     '55 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1125,7 +1145,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9400,
     '47 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1135,7 +1155,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1145,7 +1165,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1155,7 +1175,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10600,
     '53 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1165,7 +1185,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1175,7 +1195,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1185,7 +1205,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9600,
     '48 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1195,7 +1215,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1205,7 +1225,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1215,7 +1235,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9600,
     '48 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1225,7 +1245,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1235,7 +1255,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1245,7 +1265,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1255,7 +1275,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1265,7 +1285,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1275,7 +1295,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1285,7 +1305,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     9800,
     '49 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1295,7 +1315,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10200,
     '51 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1305,7 +1325,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1315,7 +1335,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1325,7 +1345,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1335,7 +1355,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1345,7 +1365,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L evening at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1355,7 +1375,7 @@ const List<_Row> _rows = [
     FarmReason.milkMoney,
     10000,
     '50 L morning at 200',
-    'AMIR DAIRY',
+    'Aamir Dairy',
   ),
   (
     2026,
@@ -1395,6 +1415,86 @@ const List<_Row> _rows = [
     FarmReason.feed,
     29700,
     'Munawar Utero booh, 11-20 Nov bill of 42,900',
+    '',
+  ),
+  (
+    2026,
+    12,
+    8,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L evening at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    9,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L morning at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    9,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L evening at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    10,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L morning at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    10,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L evening at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    11,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L morning at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    11,
+    FarmSide.weOweHim,
+    FarmReason.milkMoney,
+    10000,
+    '50 L evening at 200',
+    'Aamir Dairy',
+  ),
+  (
+    2026,
+    12,
+    10,
+    FarmSide.heOwesUs,
+    FarmReason.other,
+    1350,
+    'his half of the 2,700 water tanker',
     '',
   ),
 ];

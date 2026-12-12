@@ -13,6 +13,10 @@ FarmEntry on(
   FarmSide side,
   num amount, {
   FarmReason why = FarmReason.milkMoney,
+  // The first run writes the buyer along with the figure, so an account
+  // standing in for one the import has already written has to carry it
+  // too — otherwise every line reads as a name waiting to be put right.
+  String buyer = '',
 }) => FarmEntry(
   id: 'x${day.day}$amount',
   date: day,
@@ -20,7 +24,7 @@ FarmEntry on(
   reason: why,
   amount: amount,
   note: '',
-  buyerName: '',
+  buyerName: buyer,
   byName: 'test',
   createdAt: day,
 );
@@ -29,18 +33,18 @@ void main() {
   final all = sheetLines;
 
   group('what the Sheet holds', () {
-    test('a hundred and twenty-five lines, and that is the whole of it', () {
-      expect(all.length, 125);
+    test('a hundred and thirty-three lines, and that is the whole of it', () {
+      expect(all.length, 133);
     });
 
     test(
-      'his milk comes to 9,23,200 over a hundred and twenty-one milkings',
+      'his milk comes to 9,93,200 over a hundred and twenty-eight milkings',
       () {
         // One line a milking, not a day: the sheet keeps his morning and his
         // evening apart and the farm reads it that way.
         final milk = all.where((l) => l.reason == FarmReason.milkMoney);
-        expect(milk.length, 121);
-        expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
+        expect(milk.length, 128);
+        expect(milk.fold<num>(0, (a, l) => a + l.amount), 993200);
       },
     );
 
@@ -53,26 +57,30 @@ void main() {
       );
     });
 
-    test('what he owes comes to 89,700, in four lines', () {
+    test('what he owes comes to 91,050, in five lines', () {
       final his = all.where((l) => l.side == FarmSide.heOwesUs).toList();
-      expect(his.length, 4);
-      expect(his.fold<num>(0, (a, l) => a + l.amount), 89700);
+      expect(his.length, 5);
+      expect(his.fold<num>(0, (a, l) => a + l.amount), 91050);
     });
 
-    test('the four are the advance, two months of rent, and the booh', () {
-      final his = all.where((l) => l.side == FarmSide.heOwesUs).toList();
-      expect(his.map((l) => l.reason).toList(), [
-        FarmReason.advance,
-        FarmReason.rent,
-        FarmReason.rent,
-        FarmReason.feed,
-      ]);
-    });
+    test(
+      'the five are the advance, two months of rent, the booh and the tanker',
+      () {
+        final his = all.where((l) => l.side == FarmSide.heOwesUs).toList();
+        expect(his.map((l) => l.reason).toList(), [
+          FarmReason.advance,
+          FarmReason.rent,
+          FarmReason.rent,
+          FarmReason.feed,
+          FarmReason.other,
+        ]);
+      },
+    );
 
     test('nothing is dated outside the two months the Sheet covers', () {
       for (final l in all) {
         expect(l.date.isAfter(DateTime(2026, 10, 5)), isTrue, reason: '$l');
-        expect(l.date.isBefore(DateTime(2026, 12, 11)), isTrue, reason: '$l');
+        expect(l.date.isBefore(DateTime(2026, 12, 12)), isTrue, reason: '$l');
       }
     });
 
@@ -96,7 +104,7 @@ void main() {
           .toSet();
       // Hafiz is khaata, settled on the round at a rate nobody has
       // agreed yet, so none of his days belong in a figure written here.
-      expect(buyers, {'BABAR DERO', 'AMIR DAIRY'});
+      expect(buyers, {'Babar Dairy', 'Aamir Dairy'});
     });
   });
 
@@ -123,14 +131,14 @@ void main() {
     final plan = planBackfill(all, const []);
 
     test('every line goes in', () {
-      expect(plan.toWrite.length, 125);
+      expect(plan.toWrite.length, 133);
       expect(plan.alreadyThere, isEmpty);
       expect(plan.nothingToDo, isFalse);
     });
 
     test('the two totals are the ones the farm was shown', () {
-      expect(plan.owedHim, 923200);
-      expect(plan.owedUs, 89700);
+      expect(plan.owedHim, 993200);
+      expect(plan.owedUs, 91050);
     });
   });
 
@@ -138,20 +146,22 @@ void main() {
     test('it writes nothing', () {
       // The account as the first run left it.
       final written = [
-        for (final l in sheetLines) on(l.date, l.side, l.amount),
+        for (final l in sheetLines)
+          on(l.date, l.side, l.amount, buyer: l.buyerName),
       ];
       final again = planBackfill(sheetLines, written);
       expect(again.toWrite, isEmpty);
       expect(again.nothingToDo, isTrue);
-      expect(again.alreadyThere.length, 125);
+      expect(again.alreadyThere.length, 133);
     });
 
     test('a run that stopped half way carries on from where it stopped', () {
       final half = [
-        for (final l in sheetLines.take(30)) on(l.date, l.side, l.amount),
+        for (final l in sheetLines.take(30))
+          on(l.date, l.side, l.amount, buyer: l.buyerName),
       ];
       final rest = planBackfill(sheetLines, half);
-      expect(rest.toWrite.length, 95);
+      expect(rest.toWrite.length, 103);
       expect(rest.alreadyThere.length, 30);
     });
   });
@@ -256,14 +266,14 @@ void main() {
   });
 
   group('the balance the import leaves behind', () {
-    test('milk less what he owes is 8,33,500, before the unknowns', () {
+    test('milk less what he owes is 9,02,150, before the unknowns', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs, 833500);
+      expect(plan.owedHim - plan.owedUs, 902150);
     });
 
-    test('and the 7 lakh the farm has to type takes it to 1,33,500', () {
+    test('and the 7 lakh the farm has to type takes it to 2,02,150', () {
       final plan = planBackfill(all, const []);
-      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 133500);
+      expect(plan.owedHim - plan.owedUs - 400000 - 300000, 202150);
     });
   });
 
@@ -295,7 +305,7 @@ void main() {
     test('a day with both comes through as two lines, not one', () {
       // 9 October, Babar Dero: 23 L in the morning and 18 in the evening.
       final day = milk.where(
-        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'Babar Dairy',
       );
       expect(day.length, 2);
       expect(day.map((l) => l.amount).toList()..sort(), [3600, 4600]);
@@ -303,15 +313,15 @@ void main() {
 
     test('and the two of them add back to what the day was worth', () {
       final day = milk.where(
-        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+        (l) => l.date == DateTime(2026, 10, 9) && l.buyerName == 'Babar Dairy',
       );
       expect(day.fold<num>(0, (a, l) => a + l.amount), 8200);
     });
 
-    test('splitting them changed no total — the sheet still says 9,23,200', () {
+    test('splitting them changed no total — the sheet still says 9,93,200', () {
       // The whole point of a split: more lines, same money. If this moves,
       // the split has invented or lost milk.
-      expect(milk.fold<num>(0, (a, l) => a + l.amount), 923200);
+      expect(milk.fold<num>(0, (a, l) => a + l.amount), 993200);
     });
 
     test('a milking with none of his milk is not a line at all', () {
@@ -322,7 +332,7 @@ void main() {
       final day = milk
           .where(
             (l) =>
-                l.date == DateTime(2026, 10, 9) && l.buyerName == 'BABAR DERO',
+                l.date == DateTime(2026, 10, 9) && l.buyerName == 'Babar Dairy',
           )
           .toList();
       final plan = planBackfill(day, const []);

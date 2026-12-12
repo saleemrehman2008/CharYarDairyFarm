@@ -2235,4 +2235,11 @@ const Map<String, String> urduScript = {
       'دونوں ملا کر %s بنتا ہے اور ٹوٹل %s کہہ رہا ہے۔ ٹوٹل وہ ہے جو فارم نے کمایا؛ دونوں حصے ٹھیک کریں، یا ٹوٹل۔',
   'Entry corrected, but his account did not follow. %s':
       'اندراج ٹھیک ہو گیا، لیکن اس کا اکاؤنٹ ساتھ نہیں چلا۔ %s',
+  'Buyer names to put right': 'خریدار کے نام ٹھیک کرنے ہیں',
+  '%s lines on his account carry the Sheet\'s name for a buyer instead of the farm\'s own. No figure changes. Until they match, the app cannot tell which of his runs a buyer has paid for, so all of his milk reads as still out with a buyer.':
+      'اس کے اکاؤنٹ کی %s لائنوں پر خریدار کا نام شیٹ والا ہے، فارم کا اپنا نہیں۔ کوئی عدد نہیں بدلے گا۔ جب تک نام نہ ملیں، ایپ یہ نہیں بتا سکتی کہ کس دور کا پیسہ خریدار نے دیا ہے — اس لیے اس کا سارا دودھ "ابھی خریدار کے پاس" دکھتا ہے۔',
+  'Put %s buyer names right': '%s خریدار نام ٹھیک کریں',
+  'Write %s and put %s names right': '%s لکھیں اور %s نام ٹھیک کریں',
+  '%s lines written, %s buyer names put right.':
+      '%s لائنیں لکھ دی گئیں، %s خریدار نام ٹھیک کر دیے۔',
 };
