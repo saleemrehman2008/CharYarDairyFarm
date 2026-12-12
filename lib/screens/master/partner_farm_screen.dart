@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../i18n/words.dart';
 import '../../models/models.dart';
 import '../../services/accounting.dart';
-import '../../services/log_service.dart';
 import '../../services/partner_farm_repo.dart';
 import 'partner_farm_backfill_screen.dart';
 import '../../state/farm_store.dart';
@@ -699,7 +698,7 @@ class _EntrySheetState extends State<_EntrySheet> {
 
   Future<void> _save() async {
     final l = L.read(context);
-    final actor = Actor.of(context.read<Session>().user!);
+    final actor = context.read<Session>().actor;
     setState(() => _busy = true);
     try {
       if (_editing) {
@@ -746,7 +745,7 @@ class _EntrySheetState extends State<_EntrySheet> {
     );
     if (!ok || !mounted) return;
 
-    final actor = Actor.of(context.read<Session>().user!);
+    final actor = context.read<Session>().actor;
     setState(() => _busy = true);
     try {
       await PartnerFarmRepo.remove(actor, widget.was!);
@@ -761,7 +760,7 @@ class _EntrySheetState extends State<_EntrySheet> {
 
   Future<void> _restore() async {
     final l = L.read(context);
-    final actor = Actor.of(context.read<Session>().user!);
+    final actor = context.read<Session>().actor;
     setState(() => _busy = true);
     try {
       await PartnerFarmRepo.restore(actor, widget.was!);
